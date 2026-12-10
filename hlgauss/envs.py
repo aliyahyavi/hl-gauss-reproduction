@@ -46,6 +46,11 @@ class MinAtarEnv:
         k_sticky, k_env = jax.random.split(key)
         repeat = jax.random.uniform(k_sticky) < self.sticky_prob
         action = jnp.where(repeat, state.prev_action, action).astype(jnp.int32)
-        obs, env_state, reward, done, _ = self.env.step(k_env, state.env_state, action, self.params)
+        out = self.env.step(k_env, state.env_state, action, self.params)
+        if len(out) == 6:  # newer gymnax: (obs, state, reward, terminated, truncated, info)
+            obs, env_state, reward, terminated, truncated, _ = out
+            done = jnp.logical_or(terminated, truncated)
+        else:              # older gymnax: (obs, state, reward, done, info)
+            obs, env_state, reward, done, _ = out
         prev = jnp.where(done, 0, action).astype(jnp.int32)
         return obs, StickyState(env_state, prev), reward, done
