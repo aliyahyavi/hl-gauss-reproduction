@@ -10,9 +10,14 @@
 
 The whole training loop is JIT-compiled and vmapped over seeds, so several
 seeds train in parallel on one GPU.
+
+Linear-probe mode (paper Fig. 16): if `probe_source` is set, the torso is
+loaded from a trained agent and frozen; only a fresh linear head is trained.
 """
 import dataclasses
 import json
+import os
+import pickle
 import time
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -21,7 +26,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
-from flax import struct
+from flax import serialization, struct
 
 from .buffer import Buffer, buffer_add, buffer_init, buffer_sample
 from .envs import MinAtarEnv
@@ -65,6 +70,10 @@ class Config:
     sigma_ratio: float = 0.75         # sigma / bin width
     sticky_prob: float = 0.25
     reward_noise: float = 0.0         # std of Gaussian noise added to training rewards
+    width_mult: int = 1               # network width multiplier (scaling experiment)
+    depth: int = 1                    # number of hidden Dense layers
+    save_params: bool = False         # save final weights (needed by the probe)
+    probe_source: Optional[str] = None  # path to a .params.pkl -> linear probe mode
     log_every_frames: int = 50_000
 
     def optimiser(self):
@@ -81,6 +90,7 @@ class Runner:
     buffer: Buffer
     env_state: Any
     obs: jnp.ndarray
+    obs0: jnp.ndarray       # a fixed start state, used to log the predicted distribution
     ep_return: jnp.ndarray
     step: jnp.ndarray
     updates: jnp.ndarray
@@ -97,13 +107,15 @@ def make_train(cfg: Config):
     env = MinAtarEnv(cfg.game, cfg.sticky_prob)
     A, E, B = env.num_actions, cfg.num_envs, cfg.batch_size
     categorical = cfg.loss != "mse"
-    net = QNetwork(A, cfg.num_bins if categorical else 0)
-    edges, centers, width = make_support(cfg.v_min, cfg.v_max, cfg.num_bins)
+    K = cfg.num_bins
+    net = QNetwork(A, K if categorical else 0, cfg.width_mult, cfg.depth)
+    edges, centers, width = make_support(cfg.v_min, cfg.v_max, K)
     sigma = cfg.sigma_ratio * width
     lr, adam_eps = cfg.optimiser()
     tx = optax.adam(lr, eps=adam_eps)
     steps_per_chunk = cfg.log_every_frames // E
     num_chunks = cfg.total_frames // cfg.log_every_frames
+    probe = cfg.probe_source is not None
 
     def q_values(params, obs):
         out = net.apply(params, obs)
@@ -138,14 +150,17 @@ def make_train(cfg: Config):
                 q_pred = expected_value(out_a, centers)
         return jnp.mean(loss), jnp.mean(q_pred)
 
-    def init(rng):
-        rng, k_env, k_net = jax.random.split(rng, 3)
+    def init(rng, torso_params=None):
+        rng, k_env, k_net, k_obs0 = jax.random.split(rng, 4)
         obs, env_state = jax.vmap(env.reset)(jax.random.split(k_env, E))
+        obs0, _ = env.reset(k_obs0)
         params = net.init(k_net, obs)
+        if torso_params is not None:  # linear probe: load the trained torso
+            params = {"params": {**params["params"], "torso": torso_params}}
         return Runner(
             params=params, target_params=params, opt_state=tx.init(params),
             buffer=buffer_init(cfg.buffer_size, env.obs_shape),
-            env_state=env_state, obs=obs,
+            env_state=env_state, obs=obs, obs0=obs0[None].astype(jnp.uint8),
             ep_return=jnp.zeros((E,), jnp.float32),
             step=jnp.int32(0), updates=jnp.int32(0), rng=rng)
 
@@ -177,6 +192,10 @@ def make_train(cfg: Config):
         batch = buffer_sample(buffer, k_sample, B)
         (loss, q_mean), grads = jax.value_and_grad(loss_fn, has_aux=True)(
             rs.params, rs.target_params, batch)
+        if probe:  # frozen torso: zero its gradients (Adam then never moves it)
+            g = grads["params"]
+            grads = {"params": {**g, "torso": jax.tree_util.tree_map(jnp.zeros_like, g["torso"])}}
+        grad_norm = optax.global_norm(grads)
         upd, new_opt = tx.update(grads, rs.opt_state, rs.params)
         params = _select(learn, optax.apply_updates(rs.params, upd), rs.params)
         opt_state = _select(learn, new_opt, rs.opt_state)
@@ -184,35 +203,64 @@ def make_train(cfg: Config):
         sync = learn & (updates % cfg.target_update_every == 0)
         target_params = _select(sync, params, rs.target_params)
 
-        new_rs = Runner(params, target_params, opt_state, buffer, env_state, next_obs,
+        new_rs = Runner(params, target_params, opt_state, buffer, env_state, next_obs, rs.obs0,
                         ep_return, rs.step + 1, updates, rng)
-        metrics = dict(ret_sum=finished_sum, ret_cnt=finished_cnt,
-                       loss=loss * learn, q=q_mean * learn, learn=learn.astype(jnp.float32))
+        metrics = dict(ret_sum=finished_sum, ret_cnt=finished_cnt, loss=loss * learn,
+                       q=q_mean * learn, gnorm=grad_norm * learn, learn=learn.astype(jnp.float32))
         return new_rs, metrics
+
+    def diagnostics(rs: Runner):
+        """Extra measurements at the end of each chunk (cheap, no gradient)."""
+        rng, k = jax.random.split(rs.rng)
+        obs = buffer_sample(rs.buffer, k, 256)[0]
+        feats = net.apply(rs.params, obs, method=QNetwork.features)
+        dead = jnp.mean(jnp.all(feats <= 0.0, axis=0))  # units that never fire on the batch
+        out0 = net.apply(rs.params, rs.obs0)
+        if categorical:
+            probs = jax.nn.softmax(out0[0], axis=-1)                 # (A, K)
+            a0 = jnp.argmax(jnp.sum(probs * centers, axis=-1))
+            hist = probs[a0]                                        # predicted value distribution
+            v0 = jnp.sum(hist * centers)
+        else:
+            hist = jnp.zeros((K,))
+            v0 = jnp.max(out0[0])
+        return rs.replace(rng=rng), dict(dead=dead, hist=hist, v0=v0)
 
     def chunk(rs: Runner):
         rs, m = jax.lax.scan(step_fn, rs, None, length=steps_per_chunk)
         n_learn = jnp.maximum(m["learn"].sum(), 1.0)
         cnt = m["ret_cnt"].sum()
+        rs, diag = diagnostics(rs)
         out = dict(
             ret=jnp.where(cnt > 0, m["ret_sum"].sum() / jnp.maximum(cnt, 1.0), jnp.nan),
             episodes=cnt,
             loss=m["loss"].sum() / n_learn,
             q=m["q"].sum() / n_learn,
+            gnorm=m["gnorm"].sum() / n_learn,
+            **diag,
         )
         return rs, out
 
     return init, chunk, num_chunks
 
 
+LOG_KEYS = ("ret", "episodes", "loss", "q", "gnorm", "dead", "hist", "v0")
+
+
 def run_experiment(cfg: Config, seeds, out_path=None, verbose=True):
     """Train len(seeds) independent agents in parallel; return/save the curves."""
     init, chunk, num_chunks = make_train(cfg)
     keys = jax.vmap(jax.random.PRNGKey)(jnp.asarray(seeds, dtype=jnp.uint32))
-    runners = jax.jit(jax.vmap(init))(keys)
+    if cfg.probe_source is not None:
+        with open(cfg.probe_source, "rb") as f:
+            src = pickle.load(f)
+        torso = jax.tree_util.tree_map(lambda x: jnp.asarray(x)[: len(seeds)], src["params"]["torso"])
+        runners = jax.jit(jax.vmap(init))(keys, torso)
+    else:
+        runners = jax.jit(jax.vmap(init))(keys)
     chunk_v = jax.jit(jax.vmap(chunk), donate_argnums=0)
 
-    logs = {k: [] for k in ("ret", "episodes", "loss", "q")}
+    logs = {k: [] for k in LOG_KEYS}
     t0 = time.time()
     for i in range(num_chunks):
         runners, m = chunk_v(runners)
@@ -221,15 +269,25 @@ def run_experiment(cfg: Config, seeds, out_path=None, verbose=True):
             logs[k].append(np.asarray(m[k]))
         if verbose:
             frames = (i + 1) * cfg.log_every_frames
-            print(f"[{cfg.game}/{cfg.loss}] {frames/1e6:5.2f}M frames | "
+            tag = cfg.loss + (" probe" if cfg.probe_source else "")
+            print(f"[{cfg.game}/{tag}] {frames/1e6:5.2f}M frames | "
                   f"return {np.nanmean(m['ret']):7.2f} | loss {np.mean(m['loss']):.4f} | "
-                  f"Q {np.mean(m['q']):6.2f} | {time.time()-t0:6.0f}s", flush=True)
+                  f"Q {np.mean(m['q']):6.2f} | dead {np.mean(m['dead']):.2f} | "
+                  f"{time.time()-t0:6.0f}s", flush=True)
 
-    result = {k: np.stack(v, axis=1) for k, v in logs.items()}  # (seeds, chunks)
+    result = {k: np.stack(v, axis=1) for k, v in logs.items()}  # (seeds, chunks[, K])
     result["frames"] = np.arange(1, num_chunks + 1) * cfg.log_every_frames
     result["seeds"] = np.asarray(seeds)
     result["wall_clock_s"] = np.asarray(time.time() - t0)
     result["config"] = np.asarray(json.dumps(dataclasses.asdict(cfg)))
     if out_path is not None:
         np.savez(out_path, **result)
+        if cfg.save_params:
+            state = serialization.to_state_dict(jax.device_get(runners.params))
+            with open(params_path(out_path), "wb") as f:
+                pickle.dump(state, f)
     return result
+
+
+def params_path(npz_path):
+    return os.path.splitext(npz_path)[0] + ".params.pkl"

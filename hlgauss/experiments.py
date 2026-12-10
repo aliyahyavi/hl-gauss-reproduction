@@ -2,30 +2,35 @@
 
 A suite is a list of (tag, config overrides). Every run is saved to
 <out>/<suite>/<game>__<tag>.npz and skipped if that file already exists,
-so an interrupted Colab session can simply be restarted.
+so an interrupted session can simply be restarted.
+
+The special override "_probe_of": <tag> means: train a linear probe on top of
+the frozen torso saved by run <tag> of the same suite and game.
 """
 ALL_GAMES = ["breakout", "asterix", "freeway", "space_invaders"]
+TWO_GAMES = ["breakout", "space_invaders"]
+MAIN_LOSSES = ("mse", "hl_gauss", "two_hot", "c51")
 
 
-def _suite_main():
-    return [(loss, dict(loss=loss)) for loss in ("mse", "hl_gauss", "two_hot", "c51")]
+def _main():
+    return [(loss, dict(loss=loss)) for loss in MAIN_LOSSES]
 
 
-def _suite_control():
+def _control():
     # MSE with the *same* optimiser as the cross-entropy methods: rules out
     # that HL-Gauss wins only because of its larger learning rate.
     return [("mse_lr2.5e-4", dict(loss="mse", lr=2.5e-4, adam_eps=3.125e-4))]
 
 
-def _suite_softmax():
+def _softmax():
     return [("mse_softmax", dict(loss="mse_softmax"))]
 
 
-def _suite_sticky_off():
+def _sticky_off():
     return [(f"{l}_sticky0", dict(loss=l, sticky_prob=0.0)) for l in ("mse", "hl_gauss")]
 
 
-def _suite_sigma():
+def _sigma():
     runs = []
     for bins in (21, 51, 101):
         runs.append((f"two_hot_b{bins}", dict(loss="two_hot", num_bins=bins)))
@@ -35,17 +40,60 @@ def _suite_sigma():
     return runs
 
 
-def _suite_noise():
+def _scaling():
+    # Fig. 5 grows the penultimate layer (1-8 experts); Fig. 6 grows the whole
+    # network. We widen the network 2x/4x/8x and deepen it to 2/4 hidden layers.
+    # Width 1 / depth 1 is the `main` suite.
+    runs = []
+    for l in ("mse", "hl_gauss"):
+        for w in (8, 4, 2):  # largest first, so the smoke test checks memory
+            runs.append((f"{l}_w{w}", dict(loss=l, width_mult=w)))
+        for d in (2, 4):
+            runs.append((f"{l}_d{d}", dict(loss=l, depth=d)))
+    return runs
+
+
+def _probe():
+    # Fig. 16: train with each loss (saving weights), then freeze the torso and
+    # re-learn a policy with a fresh linear MSE head on top of it.
+    runs = [(f"{l}_src", dict(loss=l, save_params=True)) for l in MAIN_LOSSES]
+    runs += [(f"probe_{l}", dict(loss="mse", lr=2.5e-4, adam_eps=3.125e-4,
+                                 total_frames=1_500_000, _probe_of=f"{l}_src"))
+             for l in MAIN_LOSSES]
+    return runs
+
+
+def _noise():
     return [(f"{l}_noise{s}", dict(loss=l, reward_noise=s))
             for s in (0.1, 0.3, 1.0) for l in ("mse", "hl_gauss")]
 
 
+def _vrange():
+    # Extension 2: the paper uses [-10, 10] (Atari, clipped rewards); we use
+    # [-10, 100]. How sensitive is HL-Gauss to this choice on MinAtar?
+    # (v_max = 30 is in `main_v30`, v_max = 100 is `main`.)
+    return [(f"hl_gauss_v{lo}_{hi}", dict(loss="hl_gauss", v_min=float(lo), v_max=float(hi)))
+            for lo, hi in ((-10, 10), (-10, 300))]
+
+
+def _main_v30():
+    # Diagnosis of claim 1: the learned Q-values on MinAtar are only 2-11, so
+    # with [-10, 100] and 51 bins (bin width 2.2) they fall in a handful of
+    # bins. Re-run the categorical losses with [-10, 30] (bin width 0.78).
+    return [(f"{l}_v30", dict(loss=l, v_max=30.0)) for l in ("hl_gauss", "two_hot", "c51")]
+
+
 SUITES = {
-    # name: (runs, default games, default frames, paper figure)
-    "main": (_suite_main, ALL_GAMES, 3_000_000, "Fig. 4 (left)"),
-    "control": (_suite_control, ALL_GAMES, 3_000_000, "fairness control"),
-    "softmax": (_suite_softmax, ALL_GAMES, 3_000_000, "Fig. 11"),
-    "sticky_off": (_suite_sticky_off, ALL_GAMES, 3_000_000, "Fig. 15"),
-    "sigma": (_suite_sigma, ["breakout", "space_invaders"], 2_000_000, "Fig. 13"),
-    "noise": (_suite_noise, ALL_GAMES, 3_000_000, "extension: online reward noise"),
+    # name: dict(runs, games, frames, seeds, figure)
+    "main":       dict(runs=_main, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Fig. 4 (left)"),
+    "main_more":  dict(runs=_main, games=ALL_GAMES, frames=3_000_000, seeds=[3, 4], figure="Fig. 4, seeds 3-4 + diagnostics"),
+    "control":    dict(runs=_control, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="fairness control"),
+    "softmax":    dict(runs=_softmax, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Fig. 11"),
+    "sticky_off": dict(runs=_sticky_off, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Fig. 15"),
+    "sigma":      dict(runs=_sigma, games=TWO_GAMES, frames=2_000_000, seeds=[0, 1, 2], figure="Fig. 13"),
+    "scaling":    dict(runs=_scaling, games=TWO_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Fig. 5/6"),
+    "probe":      dict(runs=_probe, games=TWO_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Fig. 16"),
+    "noise":      dict(runs=_noise, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1"),
+    "main_v30":   dict(runs=_main_v30, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Claim 1, value range [-10, 30]"),
+    "vrange":     dict(runs=_vrange, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 2"),
 }

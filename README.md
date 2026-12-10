@@ -10,11 +10,15 @@ Report page: `https://aliyahyavi.github.io/hl-gauss-reproduction/`
 
 | # | Claim | Paper | Suite |
 |---|---|---|---|
-| 1 | HL-Gauss beats MSE, Two-Hot and C51 in online DQN | Fig. 4 (left) | `main` |
-| 2 | A softmax head trained with MSE gives no gain; the cross-entropy loss is what matters | Fig. 11 | `softmax`, `control` |
-| 3 | A wide range of σ/ζ beats Two-Hot; the best σ/ζ does not depend on the number of bins | Fig. 13 | `sigma` |
-| 4 | HL-Gauss beats MSE under stochastic dynamics (sticky actions), not on deterministic games | Fig. 15 | `sticky_off` |
-| E | Extension: robustness to reward noise in *online* RL (the paper tests it only offline) | — (Fig. 14 is offline) | `noise` |
+| 1 | HL-Gauss beats MSE, Two-Hot and C51 in online DQN | Fig. 4 (left) | `main`, `main_more`, `main_v30` |
+| 2 | Bigger networks help HL-Gauss but not MSE | Fig. 5 / 6 | `scaling` |
+| 3 | A softmax head trained with MSE gives no gain; the cross-entropy loss is what matters | Fig. 11 | `softmax`, `control` |
+| 4 | A wide range of σ/ζ beats Two-Hot; the best σ/ζ does not depend on the number of bins | Fig. 13 | `sigma` |
+| 5 | HL-Gauss beats MSE under stochastic dynamics (sticky actions), not on deterministic games | Fig. 15 | `sticky_off` |
+| 6 | Classification losses learn better representations (linear probe) | Fig. 16 | `probe` |
+| 7 | Classification losses keep plasticity under non-stationary targets (CIFAR-10) | Fig. 17 | `cifar_nonstationary.py` |
+| E1 | Extension: robustness to reward noise in *online* RL (the paper tests it only offline, Fig. 14) | — | `noise` |
+| E2 | Extension: sensitivity to the value range of the support | — | `vrange` |
 
 ## Repository layout
 
@@ -27,26 +31,35 @@ hlgauss/
   dqn.py          DQN training loop (jit + vmap over seeds), Config with all hyperparameters
   experiments.py  experiment suites, one per tested claim
 scripts/
-  run.py          run suites or a single configuration
-  plot.py         all figures and the results table
+  run.py                 run suites (or --smoke for a quick check of every suite)
+  cifar_nonstationary.py paper Fig. 17 (supervised, CIFAR-10)
+  plot.py                all figures and the results table
 tests/test_losses.py
-notebooks/colab_run.ipynb   the notebook used to produce every result
+notebooks/colab_run.ipynb   Colab: main experiment (and everything else, in order)
+notebooks/kaggle_A.ipynb    Kaggle, 2x T4: control, softmax, sticky_off, vrange | noise, main_more
+notebooks/kaggle_B.ipynb    Kaggle, 2x T4: sigma, CIFAR-10 | scaling, probe
 results/        saved runs (.npz, one per game × config, 3 seeds each)
 figures/        figures used on the report page
 ```
 
 ## Reproduce it yourself
 
-**Google Colab (what we used):** open `notebooks/colab_run.ipynb` in Colab, choose a T4 GPU runtime and run all cells.
+**What we used:** the `main` suite ran on Google Colab (`notebooks/colab_run.ipynb`, T4 GPU); everything else ran on Kaggle (`notebooks/kaggle_A.ipynb`, `notebooks/kaggle_B.ipynb`, 2x T4, one job per GPU).
 
 **Locally:**
 ```bash
-pip install -r requirements.txt          # for an NVIDIA GPU install jax[cuda12] instead of jax
+pip install -U -r requirements.txt   # for an NVIDIA GPU: pip install -U "jax[cuda12]"
 python tests/test_losses.py
-python scripts/run.py --suite main                       # claim 1
-python scripts/run.py --suite control softmax sticky_off # claims 2 and 4
-python scripts/run.py --suite sigma                      # claim 3
-python scripts/run.py --suite noise                      # extension
+python scripts/run.py --smoke --suite all --out /tmp/smoke   # 1-hour check that everything runs
+python scripts/setup_env.py                                 # Colab/Kaggle: libraries matching the GPU JAX
+python scripts/run.py --suite main main_more main_v30       # claim 1
+python scripts/run.py --suite scaling                       # claim 2
+python scripts/run.py --suite control softmax               # claim 3
+python scripts/run.py --suite sigma                         # claim 4
+python scripts/run.py --suite sticky_off                    # claim 5
+python scripts/run.py --suite probe                         # claim 6
+python scripts/cifar_nonstationary.py --out results/cifar   # claim 7
+python scripts/run.py --suite noise vrange                  # extensions
 python scripts/plot.py --results results --figures figures
 ```
 Finished runs are skipped, so an interrupted job can be restarted with the same command.
@@ -70,18 +83,23 @@ Expected run time on a Colab T4: _to be filled in after the runs_.
 | Bins / σ/ζ | 51 / 0.75 | paper |
 | Value range | [-10, 100] | **changed**, paper: [-10, 10] |
 | Sticky actions | 0.25 | paper |
-| Seeds | 3 | course minimum |
+| Seeds | 3 (main: 5) | course minimum (paper: 5) |
+| Width / depth (scaling) | ×1, 2, 4, 8 / 1, 2, 4 hidden layers | scaled-down Fig. 5/6 |
+| Linear probe | frozen torso + linear MSE head, 1.5M frames | Fig. 16 protocol, scaled down |
+| CIFAR-10 task | sin(1e5·f(x)) + b, b ∈ {0,8,16,24,32}, 5k steps each, Adam 1e-3, batch 512, [-40,40] × 101 bins, 10 seeds | paper App. B.4 (30 seeds) |
 
 ## Implementation notes
 
-1. MinAtar rewards are not clipped and returns are larger than in Atari, so the value range is [-10, 100] instead of [-10, 10].
+1. Value range: our first choice [-10, 100] turned out too wide (learned Q-values are 2-11, so they fall into a few bins of width 2.2); `main_v30` repeats claim 1 with [-10, 30]. MinAtar rewards are not clipped and returns are larger than in Atari, so the value range is [-10, 100] instead of [-10, 10].
 2. Targets outside the support are clipped to it before building HL-Gauss / Two-Hot targets.
 3. HL-Gauss uses bin *edges* to integrate the Gaussian and renormalises the mass inside the support; all categorical heads read out the value at the bin *centers*.
 4. Bootstrapping uses the target network's greedy action (plain DQN, not Double DQN) for every loss.
 5. Time-limit truncations are treated as terminal states.
 6. gymnax has no MinAtar Seaquest, so we use 4 of the 5 MinAtar games.
 7. Sticky actions are implemented by our own wrapper; any sticky option in the base environment is switched off.
-8. The score of a run is the mean training return over the last 10% of frames, averaged per seed; we report mean ± std over seeds.
+8. CIFAR-10: the paper does not give the conv layers or σ; we use 3 conv layers + 1 dense layer and σ/ζ = 0.75.
+9. Linear probe: the paper reports an optimality gap to human scores; MinAtar has no human scores, so we report the probe's return.
+10. The score of a run is the mean training return over the last 10% of frames, averaged per seed; we report mean ± std over seeds.
 
 ## Reference code
 
