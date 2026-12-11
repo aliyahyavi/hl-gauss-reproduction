@@ -135,6 +135,7 @@ def main():
     p.add_argument("--steps-per-phase", type=int, default=5000)
     p.add_argument("--batch", type=int, default=512)
     p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--losses", nargs="+", default=["l2", "two_hot", "hl_gauss"])
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
@@ -144,7 +145,7 @@ def main():
     t0 = time.time()
     ys = make_targets(images, jax.random.fold_in(key, 1), a.seeds)
     print(f"targets ready ({time.time()-t0:.0f}s); per-phase mean:", ys.mean(axis=(0, 2)).round(2))
-    for loss_name in ("l2", "two_hot", "hl_gauss"):
+    for loss_name in a.losses:
         path = os.path.join(a.out, f"cifar__{loss_name}.npz")
         if os.path.exists(path):
             print("skip (exists)", path)
