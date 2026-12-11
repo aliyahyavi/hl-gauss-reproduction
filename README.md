@@ -81,7 +81,7 @@ Expected run time on a Colab T4: _to be filled in after the runs_.
 | Optimiser (CE losses) | Adam, lr 2.5e-4, eps 3.125e-4 | paper |
 | Optimiser (MSE) | Adam, lr 6.25e-5, eps 1.5e-4 | paper (DQN+Adam) |
 | Bins / σ/ζ | 51 / 0.75 | paper |
-| Value range | [-10, 100] | **changed**, paper: [-10, 10] |
+| Value range | [-10, 100] (`main`), [-10, 30] (`main_v30`, `sigma`, `scaling`, `probe`) | **changed**, paper: [-10, 10] |
 | Sticky actions | 0.25 | paper |
 | Seeds | 3 (main: 5) | course minimum (paper: 5) |
 | Width / depth (scaling) | ×1, 2, 4, 8 / 1, 2, 4 hidden layers | scaled-down Fig. 5/6 |
@@ -90,16 +90,17 @@ Expected run time on a Colab T4: _to be filled in after the runs_.
 
 ## Implementation notes
 
-1. Value range: our first choice [-10, 100] turned out too wide (learned Q-values are 2-11, so they fall into a few bins of width 2.2); `main_v30` repeats claim 1 with [-10, 30]. MinAtar rewards are not clipped and returns are larger than in Atari, so the value range is [-10, 100] instead of [-10, 10].
+1. Value range: our first choice [-10, 100] turned out too wide (learned Q-values are 2-11, so they fall into a few bins of width 2.2); `main_v30` repeats claim 1 with [-10, 30], and the later suites (`sigma`, `scaling`, `probe`) use [-10, 30]. MinAtar rewards are not clipped and returns are larger than in Atari, so the value range is [-10, 100] instead of [-10, 10].
 2. Targets outside the support are clipped to it before building HL-Gauss / Two-Hot targets.
 3. HL-Gauss uses bin *edges* to integrate the Gaussian and renormalises the mass inside the support; all categorical heads read out the value at the bin *centers*.
 4. Bootstrapping uses the target network's greedy action (plain DQN, not Double DQN) for every loss.
-5. Time-limit truncations are treated as terminal states.
+5. Time-limit truncations are treated as terminal states (newer gymnax returns terminated and truncated separately; we combine them).
 6. gymnax has no MinAtar Seaquest, so we use 4 of the 5 MinAtar games.
 7. Sticky actions are implemented by our own wrapper; any sticky option in the base environment is switched off.
-8. CIFAR-10: the paper does not give the conv layers or σ; we use 3 conv layers + 1 dense layer and σ/ζ = 0.75.
-9. Linear probe: the paper reports an optimality gap to human scores; MinAtar has no human scores, so we report the probe's return.
-10. The score of a run is the mean training return over the last 10% of frames, averaged per seed; we report mean ± std over seeds.
+8. Environment version: our first `main` run (Colab) used an older gymnax; all other runs use gymnax 1.1.0 (pinned in `scripts/setup_env.py`). Space Invaders scores differ clearly between the two versions, so `main` was re-run on Kaggle and the Colab run is kept separately as `results/main_colab` (figure `diag_env_version.png`).
+9. CIFAR-10: the paper does not give the conv layers or σ; we use 3 conv layers + 1 dense layer and σ/ζ = 0.75.
+10. Linear probe: the paper reports an optimality gap to human scores; MinAtar has no human scores, so we report the probe's return.
+11. The score of a run is the mean training return over the last 10% of frames, averaged per seed; we report mean ± std over seeds.
 
 ## Reference code
 

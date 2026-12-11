@@ -8,6 +8,9 @@ The special override "_probe_of": <tag> means: train a linear probe on top of
 the frozen torso saved by run <tag> of the same suite and game.
 """
 ALL_GAMES = ["breakout", "asterix", "freeway", "space_invaders"]
+# After claim 1 showed that [-10, 100] is too coarse for MinAtar (Q-values 2-11),
+# the later suites (sigma, scaling, probe) use the support [-10, 30].
+V30 = dict(v_max=30.0)
 TWO_GAMES = ["breakout", "space_invaders"]
 MAIN_LOSSES = ("mse", "hl_gauss", "two_hot", "c51")
 
@@ -33,30 +36,30 @@ def _sticky_off():
 def _sigma():
     runs = []
     for bins in (21, 51, 101):
-        runs.append((f"two_hot_b{bins}", dict(loss="two_hot", num_bins=bins)))
+        runs.append((f"two_hot_b{bins}", dict(loss="two_hot", num_bins=bins, **V30)))
         for ratio in (0.25, 0.5, 0.75, 1.25, 2.0):
             runs.append((f"hl_gauss_b{bins}_s{ratio}",
-                         dict(loss="hl_gauss", num_bins=bins, sigma_ratio=ratio)))
+                         dict(loss="hl_gauss", num_bins=bins, sigma_ratio=ratio, **V30)))
     return runs
 
 
 def _scaling():
     # Fig. 5 grows the penultimate layer (1-8 experts); Fig. 6 grows the whole
     # network. We widen the network 2x/4x/8x and deepen it to 2/4 hidden layers.
-    # Width 1 / depth 1 is the `main` suite.
+    # Width 1 / depth 1: MSE from `main`, HL-Gauss from `main_v30`.
     runs = []
     for l in ("mse", "hl_gauss"):
         for w in (8, 4, 2):  # largest first, so the smoke test checks memory
-            runs.append((f"{l}_w{w}", dict(loss=l, width_mult=w)))
+            runs.append((f"{l}_w{w}", dict(loss=l, width_mult=w, **V30)))
         for d in (2, 4):
-            runs.append((f"{l}_d{d}", dict(loss=l, depth=d)))
+            runs.append((f"{l}_d{d}", dict(loss=l, depth=d, **V30)))
     return runs
 
 
 def _probe():
     # Fig. 16: train with each loss (saving weights), then freeze the torso and
     # re-learn a policy with a fresh linear MSE head on top of it.
-    runs = [(f"{l}_src", dict(loss=l, save_params=True)) for l in MAIN_LOSSES]
+    runs = [(f"{l}_src", dict(loss=l, save_params=True, **V30)) for l in MAIN_LOSSES]
     runs += [(f"probe_{l}", dict(loss="mse", lr=2.5e-4, adam_eps=3.125e-4,
                                  total_frames=1_500_000, _probe_of=f"{l}_src"))
              for l in MAIN_LOSSES]

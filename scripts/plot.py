@@ -234,7 +234,8 @@ def fig_scaling(runs, path):
             for loss in ("mse", "hl_gauss"):
                 xs, ms, ss = [], [], []
                 for v in values:
-                    r = runs.get(("main", g, loss)) if v == 1 else runs.get(("scaling", g, f"{loss}_{key}{v}"))
+                    base = ("main", g, "mse") if loss == "mse" else ("main_v30", g, "hl_gauss_v30")
+                    r = runs.get(base) if v == 1 else runs.get(("scaling", g, f"{loss}_{key}{v}"))
                     if r is not None:
                         sc = score(r)
                         xs.append(v), ms.append(sc.mean()), ss.append(sc.std())
@@ -410,6 +411,23 @@ def fig_value_hist(runs, path, game="breakout"):
     save(fig, path)
 
 
+def fig_env_version(runs, path):
+    """Same code and seeds-protocol, two gymnax versions: Colab run vs Kaggle re-run."""
+    games = [g for g in GAMES if all(("main_colab", g, t) in runs and ("main", g, t) in runs for t in MAIN)]
+    if not games:
+        return print("skip", path)
+    fig, axes = plt.subplots(1, len(games), figsize=(3.6 * len(games), 3.2), squeeze=False)
+    for ax, g in zip(axes[0], games):
+        for i, t in enumerate(MAIN):
+            for j, (s, lab, a) in enumerate([("main_colab", "Colab (older gymnax)", 0.45), ("main", "Kaggle (gymnax 1.1.0)", 1.0)]):
+                sc = score(runs[(s, g, t)])
+                ax.bar(i + (j - 0.5) * 0.38, sc.mean(), 0.38, yerr=sc.std(), color=COLORS[t], alpha=a, capsize=2)
+        ax.set_xticks(range(len(MAIN)), [LABELS[t] for t in MAIN], rotation=25, fontsize=7)
+        ax.set_title(TITLES[g])
+    axes[0][0].set_ylabel("final return (light: Colab, dark: Kaggle)")
+    save(fig, path)
+
+
 # ---------------------------------------------------------------- table
 def table(runs, results_dir, path):
     tags = [("main", "mse"), ("control", "mse_lr2.5e-4"), ("softmax", "mse_softmax"),
@@ -467,6 +485,7 @@ def main():
     fig_vrange(runs, F("ext2_value_range.png"))
     fig_diagnostics(runs, F("diag_training.png"))
     fig_value_hist(runs, F("diag_value_hist.png"))
+    fig_env_version(runs, F("diag_env_version.png"))
     table(runs, a.results, F("results_table.md"))
 
 

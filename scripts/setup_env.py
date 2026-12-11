@@ -11,6 +11,9 @@ Run it in a fresh runtime:  python scripts/setup_env.py
 import subprocess
 import sys
 
+# Pinned: Space Invaders scores differ between gymnax versions (see README).
+GYMNAX = "gymnax==1.1.0"
+
 PY = sys.executable
 
 
@@ -27,7 +30,7 @@ def probe(code):
 def fresh_install():
     run(f"{PY} -m pip uninstall -y -q jax-cuda13-plugin jax-cuda13-pjrt jax-cuda12-plugin jax-cuda12-pjrt",
         check=False)
-    run(f'{PY} -m pip install -q -U "jax[cuda12]" flax optax gymnax')
+    run(f'{PY} -m pip install -q -U "jax[cuda12]" flax optax {GYMNAX}')
 
 
 code, out, _ = probe("import jax, jaxlib; print(jax.__version__, jaxlib.__version__, jax.default_backend())")
@@ -37,14 +40,15 @@ print("preinstalled jax:", found)
 if found and found[2] == "gpu":
     with open("/tmp/jax_pin.txt", "w") as f:
         f.write(f"jax=={found[0]}\njaxlib=={found[1]}\n")
-    if run(f"{PY} -m pip install -q -U flax optax gymnax -c /tmp/jax_pin.txt", check=False) != 0:
+    if run(f"{PY} -m pip install -q -U flax optax {GYMNAX} -c /tmp/jax_pin.txt", check=False) != 0:
         print("pinned install failed; doing a fresh GPU install")
         fresh_install()
 else:
     fresh_install()
 
 code, out, err = probe("import jax, flax, optax, gymnax; "
-                       "print('jax', jax.__version__, '| flax', flax.__version__, '|', jax.devices())")
+                       "from importlib.metadata import version; "
+                       "print('jax', jax.__version__, '| flax', flax.__version__, '| gymnax', version('gymnax'), '|', jax.devices())")
 print(out)
 if code != 0 or ("cuda" not in out.lower() and "gpu" not in out.lower()):
     print(err[-3000:])
