@@ -1,0 +1,89 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black}
+\graphicspath{{../figures/}}
+\newcommand{\yes}{\textcolor{green!50!black}{\textbf{Reproduced}}}
+\newcommand{\partly}{\textcolor{orange!80!black}{\textbf{Partly}}}
+\newcommand{\no}{\textcolor{red!70!black}{\textbf{Not reproduced}}}
+\newcommand{\todo}[1]{\par\noindent\colorbox{yellow!25}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textbf{TO WRITE:} #1}}\par}
+
+\title{\textbf{Stop Regressing, on a Laptop Budget}\\[2pt]
+\large Reproducing ``Training Value Functions via Classification for Scalable Deep RL''\\(Farebrother et al., ICML 2024) on MinAtar}
+\author{Ali Yahyavi \quad CMP5103 Semester Project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\begin{center}
+\fbox{\parbox{0.8\linewidth}{\centering
+\textbf{Code, results and animations:}
+\url{https://github.com/aliyahyavi/hl-gauss-reproduction}\\
+(public; final version tagged \texttt{final})}}
+\end{center}
+
+%=====================================================================
+\section{Summary}
+Deep RL agents usually learn their value function by \emph{regression}: the network outputs one number and is trained with mean-squared error. Farebrother et al.\ claim that it is better to treat this as \emph{classification}: the network outputs a histogram over value bins and is trained with cross-entropy towards a Gaussian-smoothed target (``HL-Gauss''), and that this makes value-based deep RL more stable and more scalable.
+
+I re-implemented DQN with five value losses in JAX and tested seven of the paper's claims on MinAtar (4 games) and CIFAR-10, with 3--10 seeds per configuration: 167 training runs and 36.5 GPU-hours on free Colab and Kaggle GPUs. Two diagnoses explain most of the gap to the paper: the paper's value support is not suited to MinAtar's returns, and the version of the environment library changes some scores by up to a factor of two.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\# & Claim of the paper & Paper & Verdict \\
+\midrule
+1 & HL-Gauss beats MSE regression, Two-Hot and C51 & Fig.~4 & \partly \\
+2 & Larger networks help HL-Gauss but not MSE & Fig.~5/6 & \partly \\
+3 & The gain comes from the cross-entropy loss, not the softmax head & Fig.~11 & \yes \\
+4 & Many $\sigma/\zeta$ beat Two-Hot; best $\sigma/\zeta$ independent of bin count & Fig.~13 & \partly \\
+5 & HL-Gauss helps under stochastic dynamics only & Fig.~15 & \no \\
+6 & Classification losses learn better representations & Fig.~16 & \no \\
+7 & Classification losses keep plasticity on non-stationary targets & Fig.~17 & \partly \\
+\bottomrule
+\end{tabular}
+\caption{Scorecard. Details and the evidence for each verdict are in Section~\ref{sec:results}.}
+\end{table}
+
+\todo{2--3 sentences on the main findings: (i) with a matched support HL-Gauss is the best of the three classification losses everywhere and beats MSE on 2 of 4 games; (ii) the support starts the value estimate in the middle of the range and costs about a third of training; (iii) optimal $\sigma$ is constant in absolute units, not relative to the bin width.}
+
+%=====================================================================
+\section{The Method}
+\todo{The heart of the report (Karpathy style). Planned subsections, each with an own diagram or worked example made by \texttt{scripts/method\_figures.py}:
+\begin{enumerate}[leftmargin=*,nosep]
+\item The problem: value-based RL in one page (MDP, Q-values, Bellman target, DQN loop).
+\item Why regression is fragile here: moving, noisy targets; MSE gradient grows with the error.
+\item Regression as classification: bins, softmax head, reading out the value.
+\item Building the target: Two-Hot, HL-Gauss, C51; a worked example for target $y=3.2$.
+\item Why it works: bounded gradients, label smoothing, robustness to noise; one picture each.
+\item The knobs: support $[v_{\min},v_{\max}]$, number of bins, $\sigma$.
+\end{enumerate}}
+
+%=====================================================================
+\section{Implementation}
+\todo{Repository map; the JIT+vmap training loop (all seeds at once on one GPU); what the paper did not specify and what I chose (MinAtar network, value range, CIFAR network, probe protocol); deviations and why; pointers to files and functions.}
+
+%=====================================================================
+\section{Results}\label{sec:results}
+\todo{One subsection per claim: the paper's statement, my figure, one sentence verdict. Figures: fig4\_curves/aggregate, fig4\_v30, fig5\_scaling, fig11\_softmax, fig13\_sigma, fig15\_sticky, fig16\_probe, fig17\_cifar.}
+
+%=====================================================================
+\section{Beyond the Paper}
+\todo{Extension 1: reward noise online (expectation vs outcome, ext1\_reward\_noise). Extension 2: value range sensitivity (ext2\_value\_range) and the ``start in the middle'' effect (diag\_value\_hist, diag\_training). Finding on absolute $\sigma$.}
+
+%=====================================================================
+\section{Discussion}
+\todo{Why results differ (support, environment version, scale: 3M vs 200M frames, MinAtar vs Atari, network size); what was hard (library versions, 12-hour limits, slow CIFAR); compute table (diag\_env\_version, results\_table).}
+
+%=====================================================================
+\section{References and AI Use Declaration}
+\todo{References (paper, DQN, C51, MinAtar, gymnax, JAX, sticky actions, Karpathy). AI tools cited in APA 7 and a short declaration of what they were used for.}
+
+\end{document}

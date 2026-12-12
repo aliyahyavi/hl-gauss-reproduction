@@ -283,25 +283,28 @@ def fig_cifar(results_dir, path):
     if not files:
         return print("skip", path)
     fig, ax = plt.subplots(figsize=(7, 3.6))
+    k = int(next(iter(files.values()))["steps_per_phase"])
     for name in ("l2", "two_hot", "hl_gauss"):
         if name not in files:
             continue
         mse = files[name]["mse"]
-        x = np.arange(mse.shape[1])
-        w = 100
-        sm = np.stack([np.convolve(r, np.ones(w) / w, mode="same") for r in mse])
-        m, s = sm.mean(0), sm.std(0)
-        ax.plot(x, m, color=COLORS[name], label=f"{LABELS[name]} (n={mse.shape[0]})")
-        ax.fill_between(x, m - s, m + s, color=COLORS[name], alpha=0.15)
+        w = 100  # moving average inside each phase, so spikes at a switch are not smeared
+        for i in range(mse.shape[1] // k):
+            seg = mse[:, i * k:(i + 1) * k]
+            sm = np.stack([np.convolve(r, np.ones(w) / w, mode="valid") for r in seg])
+            x = np.arange(sm.shape[1]) + i * k + w - 1
+            m, s = sm.mean(0), sm.std(0)
+            ax.plot(x, m, color=COLORS[name], label=f"{LABELS[name]} (n={mse.shape[0]})" if i == 0 else None)
+            ax.fill_between(x, np.maximum(m - s, 1e-4), m + s, color=COLORS[name], alpha=0.15)
     d = next(iter(files.values()))
-    k = int(d["steps_per_phase"])
     for i, b in enumerate(d["biases"]):
         ax.axvline(i * k, color="k", lw=0.5, ls=":")
         ax.text(i * k + k * 0.03, 0.97, f"b={b:g}", transform=ax.get_xaxis_transform(), fontsize=8, va="top")
     ax.set_yscale("log")
+    ax.set_ylim(3e-3, 3e2)
     ax.set_xlabel("gradient step")
-    ax.set_ylabel("MSE (batch)")
-    ax.legend(fontsize=8)
+    ax.set_ylabel("MSE (batch, smoothed)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3)
     ax.set_title("Claim 7: training on a moving target (CIFAR-10)")
     save(fig, path)
 

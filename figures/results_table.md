@@ -7,7 +7,7 @@
 
 | suite | runs | GPU hours |
 |---|---|---|
-| cifar | 1 | 4.30 |
+| cifar | 3 | 7.00 |
 | control | 4 | 0.52 |
 | main | 16 | 4.18 |
 | main_colab | 16 | 2.20 |
@@ -19,4 +19,4 @@
 | softmax | 4 | 0.56 |
 | sticky_off | 8 | 1.08 |
 | vrange | 8 | 1.13 |
-| **total** | 165 | 33.79 |
+| **total** | 167 | 36.49 |
