@@ -52,38 +52,253 @@ I re-implemented DQN with five value losses in JAX and tested seven of the paper
 \caption{Scorecard. Details and the evidence for each verdict are in Section~\ref{sec:results}.}
 \end{table}
 
-\todo{2--3 sentences on the main findings: (i) with a matched support HL-Gauss is the best of the three classification losses everywhere and beats MSE on 2 of 4 games; (ii) the support starts the value estimate in the middle of the range and costs about a third of training; (iii) optimal $\sigma$ is constant in absolute units, not relative to the bin width.}
+\noindent\textbf{Main findings.} (i) The paper's central mechanism holds up: cross-entropy, not the softmax head, is what helps (claim 3), and with a value support matched to the task HL-Gauss is the best of the three classification losses on every game and every network size I tried. (ii) Its advantage over a well-tuned MSE baseline is smaller and less general than in the paper: it wins on 2 of 4 games, ties on one and loses on one, and MSE also improves with network size. (iii) Several explanations the paper gives for \emph{why} it works did not survive at this scale: the gain is larger without stochasticity, not smaller (claim 5), and the learned features are not better for a linear probe (claim 6). (iv) Beyond the paper: the support is a hidden hyperparameter that matters a lot, because a fresh classification head starts at the middle of its support, and the best Gaussian width seems to be fixed in value units rather than in bin widths.
 
 %=====================================================================
-\section{The Method}
-\todo{The heart of the report (Karpathy style). Planned subsections, each with an own diagram or worked example made by \texttt{scripts/method\_figures.py}:
-\begin{enumerate}[leftmargin=*,nosep]
-\item The problem: value-based RL in one page (MDP, Q-values, Bellman target, DQN loop).
-\item Why regression is fragile here: moving, noisy targets; MSE gradient grows with the error.
-\item Regression as classification: bins, softmax head, reading out the value.
-\item Building the target: Two-Hot, HL-Gauss, C51; a worked example for target $y=3.2$.
-\item Why it works: bounded gradients, label smoothing, robustness to noise; one picture each.
-\item The knobs: support $[v_{\min},v_{\max}]$, number of bins, $\sigma$.
-\end{enumerate}}
+\section{The Method}\label{sec:method}
+
+\subsection{The problem: an agent that has to guess its own future}
+An RL agent sees a state $s$ (in MinAtar, a $10\times10$ grid with a few object channels), picks an action $a$, receives a reward $r$ and lands in a new state $s'$. What it wants to know is the \emph{action value}
+\[
+Q(s,a) \;=\; \mathbb{E}\big[\,r_0 + \gamma r_1 + \gamma^2 r_2 + \dots \;\big|\; s_0=s,\,a_0=a\big],
+\]
+the discounted sum of all future rewards if it takes $a$ now and plays well afterwards. With $\gamma=0.99$, a reward that arrives 70 steps later still counts for half. In Breakout-MinAtar every brick is worth 1, so $Q$ is roughly ``how many bricks will I hit soon''; in practice our agents learn values between 2 and 11.
+
+Nobody gives the agent these numbers. DQN \cite{mnih2015} learns them from its own guesses using the Bellman equation: the value now should equal the reward now plus the discounted value of the next state,
+\[
+y \;=\; r + \gamma \max_{a'} Q_{\bar\theta}(s',a') ,
+\]
+where $Q_{\bar\theta}$ is a slowly updated copy of the network (the \emph{target network}). The network $Q_\theta$ is then pushed towards $y$ on mini-batches of past transitions drawn from a replay buffer. Three facts about these targets matter for everything that follows:
+\begin{enumerate}[nosep]
+\item they are \textbf{noisy}: rewards and transitions are random (sticky actions, random enemy spawns), so the same $(s,a)$ gets different $y$ in different samples;
+\item they are \textbf{non-stationary}: $y$ is computed with the network itself, so every time the target network is updated or the policy changes, the targets move;
+\item they are \textbf{unbounded in size}: early in training the network's guesses, and therefore its targets, can be far from the truth.
+\end{enumerate}
+
+\subsection{Why regression is fragile here}
+Standard DQN treats learning $Q$ as regression: the network has one output per action and minimises $(Q_\theta(s,a)-y)^2$. The gradient of this loss with respect to the output is $2(Q_\theta - y)$, so \emph{the size of an update is proportional to how wrong the target says the prediction is} (Figure~\ref{fig:grad}, left). That is exactly what we want when targets are correct, and exactly what we do not want when they are noisy or stale: one surprising transition produces a large update, and transitions with large errors dominate a batch. In my runs the gradient norm of MSE-DQN ended 5--90 times larger than that of the classification losses (Section~\ref{sec:results}; the two losses are on different scales, so this is an indication rather than a measurement of stability). The paper's hypothesis is that this sensitivity to noisy, moving targets is one reason why value-based deep RL has not scaled the way supervised learning has: bigger networks do not reliably help, and sometimes hurt.
+
+\subsection{Regression as classification}
+The idea of the paper is to keep the Bellman target $y$ but change what the network predicts and how it is scored (Figure~\ref{fig:heads}). Fix a value range $[v_{\min}, v_{\max}]$, the \emph{support}, and cut it into $K$ bins of width $\zeta=(v_{\max}-v_{\min})/K$ with centres $c_1,\dots,c_K$. For each action the network now outputs $K$ logits $z_1..z_K$; a softmax turns them into a histogram $p_i$, and the value is its mean:
+\[
+p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}, \qquad Q_\theta(s,a) = \sum_{i=1}^K p_i\,c_i .
+\]
+The agent still acts greedily on this mean, exactly as before. Only training changes: instead of comparing two numbers, we turn the scalar target $y$ into a target histogram $q$ and minimise the cross-entropy $-\sum_i q_i \log p_i$, the loss of ordinary classification. All the work is in choosing $q$.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\linewidth]{m1_heads.png}
+\caption{The only architectural change: the last layer outputs a histogram over value bins instead of one number, and the value is the histogram's mean.}\label{fig:heads}
+\end{figure}
+
+\subsection{Turning a number into a histogram: a worked example}
+Take a small support $[0,10]$ with $K=10$ bins of width $\zeta=1$, so the centres are $0.5, 1.5, \dots, 9.5$, and a Bellman target $y=3.2$. Figure~\ref{fig:targets} shows the three ways of building $q$ that the paper compares.
+
+\paragraph{Two-Hot.} Put all the mass on the two centres around $y$, in proportions that make the mean exactly $y$. The centres are $2.5$ and $3.5$; $y$ lies $0.7$ of the way from the first to the second, so $q_{2.5}=0.3$ and $q_{3.5}=0.7$, and indeed $0.3\cdot2.5+0.7\cdot3.5=3.2$. This is linear interpolation written as a probability distribution.
+
+\paragraph{HL-Gauss.} Place a Gaussian with mean $y$ and standard deviation $\sigma$ on the value axis and give each bin the probability mass the Gaussian has inside it:
+\[
+q_i \;=\; \Phi\!\left(\frac{e_{i+1}-y}{\sigma}\right) - \Phi\!\left(\frac{e_{i}-y}{\sigma}\right),
+\]
+where $e_i, e_{i+1}$ are the bin's edges and $\Phi$ is the standard normal CDF (the result is renormalised so mass that falls outside the support is not lost). With the paper's $\sigma=0.75\zeta=0.75$, the bin $[3,4]$ gets $\Phi(1.07)-\Phi(-0.27)=0.857-0.395=0.46$; the neighbours $[2,3]$ and $[4,5]$ get $0.34$ and $0.13$, and two more bins get a little. The mean is still $3.20$, but now about six bins carry mass instead of two. (The name: a ``histogram loss'' \cite{imani2018} with a Gaussian.)
+
+\paragraph{C51.} Distributional RL \cite{bellemare2017} does not reduce the next state to one number. It takes the target network's whole histogram for $(s', a^\ast)$, moves every atom $c_j$ to $r+\gamma c_j$, and splits each moved atom between its two nearest centres, exactly like Two-Hot. In the example the next-state histogram has mean $2.45$, so with $r=1,\gamma=0.9$ the projected target again has mean $3.2$, but its shape is inherited from the next state's uncertainty rather than chosen by us.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{m2_targets.png}
+\caption{Three target histograms with the same mean $y=3.2$. Two-Hot is the sharpest; HL-Gauss spreads the target over neighbouring bins; C51 inherits its shape from the next state's predicted histogram (dashed).}\label{fig:targets}
+\end{figure}
+
+\subsection{Why this should help}
+\paragraph{1. Every update is bounded.} For softmax plus cross-entropy, the gradient with respect to the logits is simply $p-q$: predicted minus target probabilities. Its norm can never exceed $\sqrt2$, however wrong the prediction is (Figure~\ref{fig:grad}, right). A wildly wrong target can at most move probability mass from one place to another; it cannot produce the huge steps that MSE produces. This is the classical argument for why classifiers train more stably than regressors, transplanted to RL.
+
+\paragraph{2. Noise is averaged, not chased.} If the same $(s,a)$ receives random targets, the histogram that minimises the expected cross-entropy is the \emph{average} target histogram, whose mean is (inside the support) the mean target, the same answer MSE would give. So nothing is lost on average, but each individual noisy sample has a bounded influence.
+
+\paragraph{3. Nearby values share credit.} Two-Hot tells the network ``3.2 means bins 2.5 and 3.5, and nothing about 4.5''. HL-Gauss tells it ``3.2 is near 3.5, a bit less near 2.5 and 4.5'', so predictions that are \emph{almost} right are penalised less than predictions that are far off. Bins become ordered, which classification usually ignores; this is a form of label smoothing that uses the geometry of the value axis.
+
+\paragraph{4. It is the loss, not the head.} One could suspect that the gain comes from the richer softmax output rather than from the loss. The paper tests this by training the same softmax head with MSE on its mean, and finds no gain; I test this too (claim 3).
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\linewidth]{m3_gradients.png}
+\caption{Size of the update as a function of how wrong the prediction is (support $[-10,30]$, 51 bins). MSE grows without limit; cross-entropy saturates.}\label{fig:grad}
+\end{figure}
+
+\subsection{The three knobs, and how they can hurt}
+HL-Gauss has three hyperparameters, and my results (Sections~\ref{sec:results} and 5) show that two of them matter far more on MinAtar than the paper suggests.
+
+\paragraph{The width $\sigma$.} The paper fixes $\sigma/\zeta=0.75$. Figure~\ref{fig:sigma} shows what goes wrong at the extremes: with a very narrow Gaussian, the target collapses into one or two bins and its mean wobbles as $y$ moves inside a bin (the ripple on the right); with a very wide one, near the edges of the support a large part of the Gaussian is cut off and the target's mean is pulled inwards.
+
+\paragraph{The support.} Targets outside $[v_{\min}, v_{\max}]$ are clipped, so the support must contain all values the agent will meet, but every bin outside the useful range is wasted resolution. There is a second, less obvious cost: a freshly initialised network outputs nearly equal logits, so its histogram is nearly uniform and its value is the \emph{middle} of the support (Figure~\ref{fig:start}). With the paper's $[-10, 10]$ that is 0; with the $[-10, 100]$ I first chose for MinAtar it is 45, while the true values are 2--11. Because targets are bootstrapped from these predictions, the agent first has to unlearn a large, optimistic value estimate. This turned out to be a main reason why my first reproduction attempt failed.
+
+\paragraph{The number of bins $K$.} More bins give finer resolution but each bin gets fewer samples; with $\sigma$ tied to the bin width, changing $K$ also changes $\sigma$ in absolute value terms.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\linewidth]{m4_sigma.png}
+\caption{Left: HL-Gauss targets for $y=5$ with three widths. Right: how far the target's own mean is from $y$: a narrow Gaussian ripples inside each bin, a wide one is biased near the support's edges.}\label{fig:sigma}
+\end{figure}
+\begin{figure}[t]
+\centering\includegraphics[width=0.75\linewidth]{m5_start.png}
+\caption{Where a freshly initialised classification head starts, for four supports. The true values on MinAtar lie in the yellow band.}\label{fig:start}
+\end{figure}
 
 %=====================================================================
-\section{Implementation}
-\todo{Repository map; the JIT+vmap training loop (all seeds at once on one GPU); what the paper did not specify and what I chose (MinAtar network, value range, CIFAR network, probe protocol); deviations and why; pointers to files and functions.}
+\section{Implementation}\label{sec:impl}
+All code is mine, written in JAX \cite{jax2018} with Flax and Optax, and uses the MinAtar games \cite{young2019} from gymnax \cite{gymnax2022}. No official code of the paper was used. Table~\ref{tab:repo} maps the method to the repository.
+
+\begin{table}[h]\centering\footnotesize
+\begin{tabular}{@{}p{0.42\linewidth}p{0.54\linewidth}@{}}\toprule
+Part of the method & Where in the repository \\\midrule
+Support, HL-Gauss, Two-Hot, C51 targets, cross-entropy & \texttt{hlgauss/losses.py} (\texttt{hl\_gauss\_probs}, \texttt{two\_hot\_probs}, \texttt{c51\_project}) \\
+Network: shared torso + scalar or histogram head & \texttt{hlgauss/networks.py} (\texttt{Torso}, \texttt{QNetwork}) \\
+DQN with the five losses; diagnostics; linear probe & \texttt{hlgauss/dqn.py} (\texttt{loss\_fn}, \texttt{step\_fn}, \texttt{run\_experiment}) \\
+Sticky actions; replay buffer & \texttt{hlgauss/envs.py}, \texttt{hlgauss/buffer.py} \\
+Every experiment as a named suite & \texttt{hlgauss/experiments.py}, run by \texttt{scripts/run.py} \\
+CIFAR-10 non-stationarity (Fig.~17 of the paper) & \texttt{scripts/cifar\_nonstationary.py} \\
+Every figure in this report & \texttt{scripts/plot.py}, \texttt{scripts/method\_figures.py} \\
+Tests of the target constructions & \texttt{tests/test\_losses.py} \\\bottomrule
+\end{tabular}\caption{Where each part of the method lives.}\label{tab:repo}
+\end{table}
+
+\paragraph{One function, many seeds.} The whole DQN loop (acting in 4 parallel environments, storing transitions, one gradient step, target-network sync) is a single function that \texttt{jax.lax.scan} repeats and \texttt{jax.jit} compiles; \texttt{jax.vmap} then runs 3--5 seeds side by side on one GPU. A 3-million-frame run of 3 seeds takes about 7 minutes on a T4. This is what made 167 runs possible on free hardware. Each session started with a smoke test that runs every configuration for 100k frames, which caught two library incompatibilities in minutes instead of hours.
+
+\paragraph{Losses share everything except the loss.} All five variants use the same network body, optimiser loop and Bellman target $r+\gamma\max_{a'}Q_{\bar\theta}(s',a')$, where $Q_{\bar\theta}$ is the target network's scalar (for classification heads, the histogram's mean). Only \texttt{loss\_fn} branches: MSE on a scalar head; MSE on the mean of a softmax head (claim 3); cross-entropy to an HL-Gauss, Two-Hot or C51 target. The C51 target uses the full next-state histogram of the greedy action, as in \cite{bellemare2017}.
+
+\paragraph{What the paper did not specify, and what I chose.}
+\begin{itemize}[nosep,leftmargin=*]
+\item \textbf{Network and scale.} The paper uses Atari, 200M frames and large networks. I use the standard MinAtar network (one $3\times3$ convolution with 16 channels, one dense layer of 128 units) \cite{young2019} and 3M frames; one gradient step every 4 frames, as in Atari DQN.
+\item \textbf{Value support.} The paper's $[-10,10]$ is meant for Atari with clipped rewards. MinAtar rewards are not clipped, so I first chose $[-10,100]$. Section~\ref{sec:beyond} shows this was a poor choice; claim 1 is therefore reported with both $[-10,100]$ and $[-10,30]$, and later suites use $[-10,30]$.
+\item \textbf{Optimiser.} As in the paper, the classification losses use Adam with learning rate $2.5\!\times\!10^{-4}$ and MSE uses $6.25\!\times\!10^{-5}$. Because this gives MSE a smaller step size, I also ran MSE with the classification learning rate (``MSE, lr $2.5\!\times\!10^{-4}$'') as a fairness control.
+\item \textbf{Details of HL-Gauss.} The Gaussian is integrated over bin \emph{edges} and renormalised to the support; values are read out at bin \emph{centres}; targets outside the support are clipped first.
+\item \textbf{Episode ends.} Newer gymnax returns ``terminated'' and ``truncated'' separately; both end bootstrapping.
+\item \textbf{CIFAR-10 network.} The paper does not give it; I use three convolutions and one dense layer, the same for target and learner, and $\sigma/\zeta=0.75$.
+\item \textbf{Linear probe.} The paper reports an optimality gap to human scores, which MinAtar lacks. I freeze the trained torso and learn a policy from scratch with a fresh linear head trained by MSE, for 1.5M frames, and report its return.
+\item \textbf{Score.} The mean training return over the last 10\% of frames, per seed; I report mean $\pm$ standard deviation over seeds.
+\end{itemize}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lll@{}}\toprule
+Setting & Value & Source \\\midrule
+Frames per run & 3M ($\sigma$ sweep 2M, probe 1.5M) & scaled down from 200M \\
+Replay buffer / batch size & 100k / 32 & MinAtar DQN / paper \\
+Discount $\gamma$ & 0.99 & paper \\
+Target network update & every 1000 updates (4000 frames) & my choice \\
+$\epsilon$-greedy & $1.0\to0.01$ over 250k frames & Dopamine \\
+Bins / $\sigma/\zeta$ & 51 / 0.75 & paper \\
+Sticky actions & 0.25 & paper \\
+Seeds & 5 (main), 3 (all others), 3--10 (CIFAR) & paper uses 5 \\\bottomrule
+\end{tabular}\caption{Hyperparameters. The full list is in \texttt{hlgauss/dqn.py} (\texttt{Config}) and the README.}
+\end{table}
 
 %=====================================================================
 \section{Results}\label{sec:results}
-\todo{One subsection per claim: the paper's statement, my figure, one sentence verdict. Figures: fig4\_curves/aggregate, fig4\_v30, fig5\_scaling, fig11\_softmax, fig13\_sigma, fig15\_sticky, fig16\_probe, fig17\_cifar.}
+Numbers are final returns (mean $\pm$ std over seeds). All MinAtar runs use the same library versions (gymnax 1.1.0); why that matters is shown in Section~\ref{sec:disc}.
+
+\subsection*{Claim 1: HL-Gauss beats MSE, Two-Hot and C51 \hfill \partly}
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & MSE & MSE, lr $2.5\!\times\!10^{-4}$ & HL-Gauss & HL-Gauss & Two-Hot & C51 \\
+support & -- & -- & $[-10,100]$ & $[-10,30]$ & $[-10,30]$ & $[-10,30]$ \\
+seeds & 5 & 3 & 5 & 3 & 3 & 3 \\\midrule
+Breakout & $9.7\pm0.6$ & $13.6\pm0.6$ & $13.1\pm1.6$ & $\mathbf{14.4\pm1.2}$ & $13.0\pm0.3$ & $13.2\pm0.4$ \\
+Asterix & $\mathbf{22.9\pm0.6}$ & $16.2\pm0.8$ & $16.5\pm1.3$ & $17.4\pm0.3$ & $14.9\pm0.2$ & $15.3\pm0.3$ \\
+Freeway & $\mathbf{57.6\pm0.5}$ & $56.8\pm0.4$ & $54.4\pm0.5$ & $56.6\pm0.1$ & $56.4\pm0.4$ & $56.1\pm0.8$ \\
+Space Invaders & $65.1\pm2.9$ & $63.7\pm3.4$ & $67.8\pm2.3$ & $\mathbf{71.4\pm3.0}$ & $58.2\pm3.1$ & $56.4\pm4.2$ \\\bottomrule
+\end{tabular}\caption{Claim 1. Bold: best per game.}\label{tab:claim1}
+\end{table}
+With a support matched to MinAtar, HL-Gauss is the best classification loss on all four games, as in the paper. Against MSE it wins clearly on Breakout ($+48\%$ over the paper's MSE setting, $+6\%$ over the fairness control) and Space Invaders ($+10\%$), is within 2\% on Freeway, and loses by 24\% on Asterix. The paper reports an aggregate gain over 60 Atari games; at MinAtar scale the gain is real but game-dependent (Figure~\ref{fig:claim1}).
+
+\begin{figure}[h]\centering\includegraphics[width=0.85\linewidth]{fig4_v30.png}
+\caption{Claim 1. Hatched: first support $[-10,100]$; solid: $[-10,30]$. Learning curves are in \texttt{figures/fig4\_curves.png}.}\label{fig:claim1}
+\end{figure}
+
+\subsection*{Claim 2: larger networks help HL-Gauss but not MSE \hfill \partly}
+I widened the network 2, 4 and 8 times and deepened it to 2 and 4 hidden layers, on Breakout and Space Invaders (Figure~\ref{fig:scaling}). HL-Gauss is ahead of MSE at \emph{every} size, and both improve with width: HL-Gauss from 14.4 to 18.3 on Breakout, MSE from 9.7 to 15.0. The paper's striking result, MSE getting \emph{worse} as the network grows, did not appear; only depth 4 hurt, and it hurt both losses on Space Invaders. At this scale, ``scalable'' holds for HL-Gauss, but MSE is not the counter-example the paper found.
+
+\begin{figure}[h]\centering\includegraphics[width=0.62\linewidth]{fig5_scaling.png}
+\caption{Claim 2. Top: width multiplier; bottom: number of hidden layers. 3 seeds per point (MSE at width 1: 5).}\label{fig:scaling}
+\end{figure}
+
+\subsection*{Claim 3: the gain comes from the loss, not from the softmax head \hfill \yes}
+A softmax head trained with MSE on its mean is never better than plain MSE with the same learning rate (Breakout 13.1 vs 13.6, Asterix 10.3 vs 16.2, Freeway 51.6 vs 56.8, Space Invaders 40.1 vs 63.7), and always below HL-Gauss (Figure~\ref{fig:softmax}). Note that the fair comparison is with the fairness control: compared with MSE at the paper's lower learning rate, the softmax head seems to help on Breakout, but that gain comes from the learning rate.
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{fig11_softmax.png}
+\caption{Claim 3. Purple: same softmax head as HL-Gauss, trained with MSE on its mean.}\label{fig:softmax}
+\end{figure}
+
+\subsection*{Claim 4: many $\sigma/\zeta$ beat Two-Hot; best $\sigma/\zeta$ independent of $K$ \hfill \partly}
+With 51 and 101 bins, HL-Gauss with $\sigma/\zeta$ between 0.5 and 2 matches or beats Two-Hot on both games, by up to 65\% on Space Invaders with 101 bins (Figure~\ref{fig:sigmaexp}). With 21 bins the difference is small (a tie on Breakout, $+7\%$ for HL-Gauss on Space Invaders). The best ratio, however, moves with the bin count: about 0.5--0.75 with 21 bins and 1.25--2 with 101 bins on Space Invaders. Section~\ref{sec:beyond} shows what stays constant instead.
+\begin{figure}[h]\centering\includegraphics[width=0.75\linewidth]{fig13_sigma.png}
+\caption{Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds.}\label{fig:sigmaexp}
+\end{figure}
+
+\subsection*{Claim 5: HL-Gauss helps under stochastic dynamics only \hfill \no}
+The paper finds that HL-Gauss beats MSE when sticky actions make Atari stochastic, and that the two are similar on deterministic Atari. On MinAtar the opposite holds on every game: the ratio HL-Gauss / MSE is higher \emph{without} sticky actions (Breakout 1.98 vs 1.35, Asterix 0.87 vs 0.72, Freeway 0.97 vs 0.94, Space Invaders 1.10 vs 1.04; Figure~\ref{fig:sticky}). Stochasticity is not what makes the difference here.
+\begin{figure}[h]\centering\includegraphics[width=0.55\linewidth]{fig15_sticky.png}
+\caption{Claim 5. Score of HL-Gauss relative to MSE, with and without sticky actions. Support $[-10,100]$ in both.}\label{fig:sticky}
+\end{figure}
+
+\subsection*{Claim 6: classification losses learn better representations \hfill \no}
+A linear policy learned on frozen features does best on the MSE agent's features: on Space Invaders it reaches 59.8 on MSE features but only 22.7 on HL-Gauss features (C51: 42.6, Two-Hot: 21.0; Figure~\ref{fig:probe}), although the HL-Gauss agent itself played better (71.4 vs 63.8). One caveat: my probe is a linear \emph{regression} head, which may favour features that were trained for a regression read-out. The claim may hold for a classification probe; I did not test that.
+\begin{figure}[h]\centering\includegraphics[width=0.55\linewidth]{fig16_probe.png}
+\caption{Claim 6. Return of a linear MSE head trained for 1.5M frames on each agent's frozen torso; dots are seeds.}\label{fig:probe}
+\end{figure}
+
+\subsection*{Claim 7: classification losses keep plasticity on moving targets \hfill \partly}
+Following the paper's synthetic task, each CIFAR-10 image gets a target $\sin(10^5 f(x)) + b$ from a random network $f$; every 5000 steps $f$ is redrawn and the offset $b$ grows by 8 (Figure~\ref{fig:cifar}). L2 regression fits the first target best (error 0.007) and then loses its ability to learn: after the first switch its error never goes below about 0.25, although each task is equally hard. This is the plasticity loss the paper describes. Two-Hot fits the second task almost as well as the first (0.03), but from the third task on all losses plateau around 0.3--0.45, the classification losses ending slightly lower than L2 (0.30 and 0.34 vs 0.47). The classification losses also fit the first task more slowly and show a large error spike right after each switch, when the target jumps outside the histogram they currently predict.
+\begin{figure}[h]\centering\includegraphics[width=0.8\linewidth]{fig17_cifar.png}
+\caption{Claim 7. Batch MSE during training; dotted lines: target switches. L2: 10 seeds; classification losses: 3 seeds each (Kaggle time limit).}\label{fig:cifar}
+\end{figure}
 
 %=====================================================================
-\section{Beyond the Paper}
-\todo{Extension 1: reward noise online (expectation vs outcome, ext1\_reward\_noise). Extension 2: value range sensitivity (ext2\_value\_range) and the ``start in the middle'' effect (diag\_value\_hist, diag\_training). Finding on absolute $\sigma$.}
+\section{Beyond the Paper}\label{sec:beyond}
+\paragraph{Extension 1: noisy rewards, online.} The paper shows HL-Gauss degrading more gracefully than MSE when rewards are noisy, but only in \emph{offline} RL. \emph{Expectation:} the same online, since bounded gradients should limit the damage of noisy targets. \emph{Outcome:} not in general (Figure~\ref{fig:noise}). Relative to MSE, HL-Gauss gains with noise on Asterix (ratio 0.72 at no noise, 1.05 at std 1.0), stays ahead on Breakout, but loses ground on Freeway (0.95 to 0.73) and Space Invaders (1.04 to 0.64). On Freeway, whose only reward is 1 per crossing, noise of std 0.3 destroys learning for both losses, so no loss can save a signal that is mostly noise.
+\begin{figure}[h]\centering\includegraphics[width=\linewidth]{ext1_reward_noise.png}
+\caption{Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards.}\label{fig:noise}
+\end{figure}
+
+\paragraph{Extension 2: the value support is a hidden hyperparameter.} \emph{Expectation:} as long as the support contains all values, its size should matter little. \emph{Outcome:} it matters as much as the choice of loss. Sweeping $v_{\max}\in\{10,30,100,300\}$ gives an inverted U on every game (Figure~\ref{fig:vrange}): $[-10,30]$ is best or tied best everywhere; $[-10,10]$ clips values on Asterix and Space Invaders (scores $-20\%$ and $-11\%$); $[-10,300]$ costs 20--25\% on three games. Switching from $[-10,100]$ to $[-10,30]$ alone raised Two-Hot by 16--24\% on Freeway and Asterix and C51 by 8--10\% on Freeway and Space Invaders, more than most differences between losses.
+
+\emph{Why:} the logged value of a fixed start state shows that every classification head starts near the middle of its support (about 45 for $[-10,100]$) and needs 0.5--1M of the 3M frames to come down to the true value of 2--11 (Figure~\ref{fig:start-real}; mean predicted Q in \texttt{figures/diag\_training.png}). During that time the bootstrapped targets are optimistic, as predicted in Section~\ref{sec:method}. MSE starts at 0, which is close to the truth on MinAtar. An animation of the three histograms over training is in the README (\texttt{figures/value\_hist.gif}).
+\begin{figure}[h]\centering
+\includegraphics[width=0.6\linewidth]{ext2_value_range.png}\\[4pt]
+\includegraphics[width=\linewidth]{diag_value_hist.png}
+\caption{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down.}\label{fig:vrange}\label{fig:start-real}
+\end{figure}
+
+\paragraph{Extension 3: is $\sigma$ better set in value units?} On Space Invaders the best ratio $\sigma/\zeta$ grows as the bins get narrower: 0.5--0.75 with 21 bins, 1.25--2 with 51 bins, and 2 or more with 101 bins (2 is the edge of my grid). Converted to value units, the best widths are $\sigma\approx1.0$--$1.4$, $1.0$--$1.6$ and $\ge0.8$, a much narrower spread. This suggests that the Gaussian's width should be chosen in value units, by how noisy the returns are, rather than as a fixed fraction of the bin width. My grid is too coarse and Breakout too noisy to confirm this; it is a hypothesis, not a result.
 
 %=====================================================================
-\section{Discussion}
-\todo{Why results differ (support, environment version, scale: 3M vs 200M frames, MinAtar vs Atari, network size); what was hard (library versions, 12-hour limits, slow CIFAR); compute table (diag\_env\_version, results\_table).}
+\section{Discussion}\label{sec:disc}
+\paragraph{Why my results differ from the paper's.}
+\begin{enumerate}[nosep,leftmargin=*]
+\item \textbf{Support.} The paper's support was designed for Atari; transferred naively, it either clips or wastes resolution and starts the agent far from the truth (Extension 2). Most of my first, failed attempt at claim 1 is explained by this.
+\item \textbf{Scale.} 3M frames instead of 200M, networks with 0.1--10M parameters instead of ResNets and mixtures of experts, 4 small games instead of 60. Effects that need large networks to appear, such as MSE degrading with size, may not appear at all here.
+\item \textbf{Baselines.} The paper's lower learning rate for MSE hurts MSE on Breakout and helps it on Asterix (Table~\ref{tab:claim1}); the size of the reported gain depends on how well the baseline is tuned.
+\item \textbf{Mechanisms.} Stochasticity (claim 5) and representation quality (claim 6) do not explain the gains here. The one mechanism consistent with all my runs is the bounded gradient (the MSE gradient norm was 5--90 times larger, \texttt{figures/diag\_training.png}), but I did not isolate it causally.
+\item \textbf{Environment version.} My first run of the main experiment, on Colab with an older gymnax, gave Space Invaders scores 23--32\% lower for MSE, HL-Gauss and C51, and less than half for Two-Hot, than the same code on Kaggle with gymnax 1.1.0 (Figure~\ref{fig:env}); the other three games did not change. All reported results therefore come from one pinned version, and the Colab run is kept separately in the repository.
+\end{enumerate}
+
+\begin{figure}[h]\centering\includegraphics[width=0.9\linewidth]{diag_env_version.png}
+\caption{The same code and protocol with two gymnax versions. Light: Colab (older), dark: Kaggle (1.1.0).}\label{fig:env}
+\end{figure}
+
+\paragraph{What was hard.} Library versions caused more lost time than the method: a Flax release incompatible with Colab's JAX, two CUDA plugins installed at once, and a gymnax release that changed the return value of \texttt{step}. Kaggle's 12-hour limit stopped one session (results saved, but the CIFAR experiment had to be split). The CIFAR task was much slower than expected (4.3 GPU-hours for L2 with 10 seeds), so the classification losses got 3 seeds.
+
+\paragraph{Compute.} 167 runs, 36.5 GPU-hours on free NVIDIA T4 GPUs (Colab and Kaggle), not counting smoke tests. The most expensive parts were the scaling experiment (10.7 h, mostly the 8-times-wider network) and CIFAR-10 (7.0 h); the main experiment took 4.2 h. Per-suite times are in \texttt{figures/results\_table.md}.
 
 %=====================================================================
 \section{References and AI Use Declaration}
-\todo{References (paper, DQN, C51, MinAtar, gymnax, JAX, sticky actions, Karpathy). AI tools cited in APA 7 and a short declaration of what they were used for.}
+\begin{thebibliography}{99}\small
+\bibitem{farebrother2024} Farebrother, J., Orbay, J., Vuong, Q., Ta\"iga, A.~A., Chebotar, Y., Xiao, T., Irpan, A., Levine, S., Castro, P.~S., Faust, A., Kumar, A., \& Agarwal, R. (2024). Stop regressing: Training value functions via classification for scalable deep RL. In \emph{Proceedings of the 41st International Conference on Machine Learning}. https://arxiv.org/abs/2403.03950
+\bibitem{mnih2015} Mnih, V., Kavukcuoglu, K., Silver, D., et al. (2015). Human-level control through deep reinforcement learning. \emph{Nature, 518}, 529--533.
+\bibitem{bellemare2017} Bellemare, M.~G., Dabney, W., \& Munos, R. (2017). A distributional perspective on reinforcement learning. In \emph{Proceedings of the 34th International Conference on Machine Learning}.
+\bibitem{imani2018} Imani, E., \& White, M. (2018). Improving regression performance with distributional losses. In \emph{Proceedings of the 35th International Conference on Machine Learning}.
+\bibitem{young2019} Young, K., \& Tian, T. (2019). MinAtar: An Atari-inspired testbed for thorough and reproducible reinforcement learning experiments. arXiv:1903.03176.
+\bibitem{machado2018} Machado, M.~C., Bellemare, M.~G., Talvitie, E., Veness, J., Hausknecht, M., \& Bowling, M. (2018). Revisiting the arcade learning environment. \emph{Journal of Artificial Intelligence Research, 61}, 523--562.
+\bibitem{gymnax2022} Lange, R.~T. (2022). \emph{gymnax: A JAX-based reinforcement learning environment library} (Version 1.1.0) [Computer software]. https://github.com/RobertTLange/gymnax
+\bibitem{jax2018} Bradbury, J., Frostig, R., Hawkins, P., et al. (2018). \emph{JAX: Composable transformations of Python+NumPy programs} [Computer software]. https://github.com/jax-ml/jax
+\bibitem{karpathy2016} Karpathy, A. (2016, May 31). \emph{Deep reinforcement learning: Pong from pixels}. http://karpathy.github.io/2016/05/31/rl/
+\bibitem{claude2026} Anthropic. (2026). \emph{Claude} (Opus 5.5 version) [Large language model]. https://claude.ai
+\end{thebibliography}
+
+\paragraph{AI Use Declaration.} I used Claude (Anthropic, 2026) throughout this project. It helped me choose the paper and plan the experiments; it wrote most of the code in the repository (the training loop, the losses, the experiment suites, the plotting scripts and the notebooks); it analysed the result files and proposed the diagnoses tested in Sections~\ref{sec:beyond} and \ref{sec:disc}; and it drafted the text of this report. I ran every experiment on Colab and Kaggle, checked the outputs, decided which follow-up experiments to run, and reviewed and edited the code and the report. I am responsible for all content, and I can explain every part of the code.
 
 \end{document}

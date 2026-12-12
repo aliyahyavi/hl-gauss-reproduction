@@ -478,7 +478,7 @@ def main():
     fig_aggregate(runs, F("fig4_aggregate.png"))
     fig_v30(runs, F("fig4_v30.png"))
     fig_curves(runs, ["mse", "mse_lr2.5e-4", "mse_softmax", "hl_gauss"], ["main", "control", "softmax"],
-               F("fig11_softmax.png"), "Claim 2: is the softmax head enough without cross-entropy?")
+               F("fig11_softmax.png"), "Claim 3: is the softmax head enough without cross-entropy?")
     fig_sigma(runs, F("fig13_sigma.png"))
     fig_sticky(runs, F("fig15_sticky.png"))
     fig_scaling(runs, F("fig5_scaling.png"))
