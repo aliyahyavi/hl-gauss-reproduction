@@ -57,10 +57,11 @@ report/report.tex, .pdf     the report
 git clone https://github.com/aliyahyavi/hl-gauss-reproduction.git
 cd hl-gauss-reproduction
 python -m venv .venv && source .venv/bin/activate
-pip install -U "jax[cuda12]" flax optax gymnax==1.1.0 numpy matplotlib pillow
+pip install -r requirements.txt "jax[cuda13]==0.11.1"   # pinned versions; or jax[cuda12]
 python tests/test_losses.py
+python tests/test_env.py      # the environment wrapper keeps gymnax's time limits
 ```
-Without a GPU, `pip install jax` instead of `jax[cuda12]`; everything runs, but much more slowly. Versions used for the results: jax 0.11.1, flax 0.12.12, gymnax 1.1.0, Python 3.13.
+Without a GPU, `pip install jax` instead of `jax[cuda12]`; everything runs, but much more slowly. Versions used for the results (see `requirements.txt` and `results/environment.txt`): jax 0.11.1 (CUDA 13 plugin), flax 0.12.12, optax 0.2.9, gymnax 1.1.0, numpy 2.1.3, Python 3.13.16.
 
 **The gymnax version matters.** With an older gymnax, Space Invaders scores were 23–57% lower for the same code (report, Section 6, `diag_env_version.png`). Use 1.1.0 to reproduce the numbers in the report.
 

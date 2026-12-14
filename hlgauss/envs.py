@@ -32,13 +32,23 @@ class StickyState:
     prev_action: jnp.ndarray
 
 
-def _split_done(out):
-    """Normalise gymnax step outputs across versions -> (obs, state, reward, done, terminated)."""
-    if len(out) == 6:  # newer gymnax: (obs, state, reward, terminated, truncated, info)
+def _step_no_reset(env, key, state, action, params):
+    """One step without auto-reset -> (obs, state, reward, done, terminated).
+
+    gymnax >= 1.0: `step_env` returns (obs, state, reward, terminated, info) and the
+    time limit is applied only in `Environment.step` via `is_truncated`, so we apply
+    it here too. Older gymnax: `step_env` already includes the time limit in `done`
+    and cannot tell the two apart, so terminated = done.
+    """
+    out = env.step_env(key, state, action, params)
+    if len(out) == 6:  # (obs, state, reward, terminated, truncated, info)
         obs, state, reward, terminated, truncated, _ = out
         return obs, state, reward, jnp.logical_or(terminated, truncated), terminated
-    obs, state, reward, done, _ = out  # older gymnax: (obs, state, reward, done, info)
-    return obs, state, reward, done, done
+    obs, state, reward, terminated, _ = out
+    if hasattr(env, "is_truncated"):  # gymnax >= 1.0
+        truncated = env.is_truncated(state, params)
+        return obs, state, reward, jnp.logical_or(terminated, truncated), terminated
+    return obs, state, reward, terminated, terminated  # older gymnax
 
 
 class MinAtarEnv:
@@ -63,8 +73,8 @@ class MinAtarEnv:
         repeat = jax.random.uniform(k_sticky) < self.sticky_prob
         action = jnp.where(repeat, state.prev_action, action).astype(jnp.int32)
         # step without reset, so that the true next observation is available
-        obs_st, env_st, reward, done, terminated = _split_done(
-            self.env.step_env(k_env, state.env_state, action, self.params))
+        obs_st, env_st, reward, done, terminated = _step_no_reset(
+            self.env, k_env, state.env_state, action, self.params)
         obs_re, env_re = self.env.reset_env(k_reset, self.params)
         env_state = jax.tree_util.tree_map(lambda r, s: jnp.where(done, r, s), env_re, env_st)
         obs = jnp.where(done, obs_re, obs_st)

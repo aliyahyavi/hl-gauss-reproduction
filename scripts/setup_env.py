@@ -54,3 +54,9 @@ if code != 0 or ("cuda" not in out.lower() and "gpu" not in out.lower()):
     print(err[-3000:])
     sys.exit("JAX does not see the GPU: restart the runtime (Disconnect and delete runtime) and run again")
 print("OK: JAX sees the GPU")
+
+# The environment wrapper must keep gymnax's time limit (see tests/test_env.py).
+import os  # noqa: E402
+test = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "test_env.py")
+if subprocess.run([PY, test]).returncode != 0:
+    sys.exit("environment test failed: do not run the experiments")
