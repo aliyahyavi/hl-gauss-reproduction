@@ -64,14 +64,14 @@ class ConvNet(nn.Module):
         return nn.Dense(self.out_dim)(x)
 
 
-def make_targets(images, key, num_seeds, chunk=5000):
+def make_targets(images, key, num_seeds, chunk=5000, offset=0):
     """y[s, phase, i] for every seed s, phase (bias b) and image i."""
     target_net = ConvNet(1)
     ys = np.zeros((num_seeds, len(BIASES), images.shape[0]), np.float32)
     apply = jax.jit(target_net.apply)
     for s in range(num_seeds):
         for p, b in enumerate(BIASES):
-            k = jax.random.fold_in(jax.random.fold_in(key, s), p)
+            k = jax.random.fold_in(jax.random.fold_in(key, s + offset), p)
             params = target_net.init(k, images[:1])
             out = np.concatenate([np.asarray(apply(params, images[i:i + chunk]))[:, 0]
                                   for i in range(0, images.shape[0], chunk)])
@@ -79,7 +79,7 @@ def make_targets(images, key, num_seeds, chunk=5000):
     return ys
 
 
-def train(loss_name, images, ys, steps_per_phase, batch, lr, key, bins=101, v=40.0, sigma_ratio=0.75):
+def train(loss_name, images, ys, steps_per_phase, batch, lr, key, bins=101, v=40.0, sigma_ratio=0.75, offset=0):
     num_seeds = ys.shape[0]
     edges, centers, width = make_support(-v, v, bins)
     sigma = sigma_ratio * width
@@ -124,7 +124,10 @@ def train(loss_name, images, ys, steps_per_phase, batch, lr, key, bins=101, v=40
         _, mse = jax.vmap(lambda c: jax.lax.scan(step, c, phases))(carry)
         return mse  # (seeds, total_steps)
 
-    keys = jax.random.split(key, num_seeds)
+    if offset == 0:  # the original runs (keeps their random streams)
+        keys = jax.random.split(key, num_seeds)
+    else:            # extra seeds: independent keys
+        keys = jax.vmap(lambda i: jax.random.fold_in(key, i))(jnp.arange(offset, offset + num_seeds))
     return np.asarray(run(keys, ys, images))
 
 
@@ -136,6 +139,7 @@ def main():
     p.add_argument("--batch", type=int, default=512)
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--losses", nargs="+", default=["l2", "two_hot", "hl_gauss"])
+    p.add_argument("--seed-offset", type=int, default=0, help="first seed index (to add seeds to a finished run)")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
@@ -143,15 +147,17 @@ def main():
     print("CIFAR-10:", images.shape)
     key = jax.random.PRNGKey(0)
     t0 = time.time()
-    ys = make_targets(images, jax.random.fold_in(key, 1), a.seeds)
+    ys = make_targets(images, jax.random.fold_in(key, 1), a.seeds, offset=a.seed_offset)
     print(f"targets ready ({time.time()-t0:.0f}s); per-phase mean:", ys.mean(axis=(0, 2)).round(2))
     for loss_name in a.losses:
-        path = os.path.join(a.out, f"cifar__{loss_name}.npz")
+        suffix = f"_s{a.seed_offset}" if a.seed_offset else ""
+        path = os.path.join(a.out, f"cifar__{loss_name}{suffix}.npz")
         if os.path.exists(path):
             print("skip (exists)", path)
             continue
         t0 = time.time()
-        mse = train(loss_name, images, ys, a.steps_per_phase, a.batch, a.lr, jax.random.fold_in(key, 2))
+        mse = train(loss_name, images, ys, a.steps_per_phase, a.batch, a.lr, jax.random.fold_in(key, 2),
+                    offset=a.seed_offset)
         np.savez(path, mse=mse, steps_per_phase=a.steps_per_phase, biases=np.asarray(BIASES),
                  wall_clock_s=np.asarray(time.time() - t0),
                  config=np.asarray(json.dumps(dict(loss=loss_name, **vars(a)))))

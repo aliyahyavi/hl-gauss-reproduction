@@ -3,6 +3,13 @@
 Sticky actions (Machado et al., 2018): with probability p the environment
 ignores the agent's new action and repeats the previous one. This is the
 source of stochasticity the paper's Figure 15 switches on and off.
+
+`step` returns (obs, state, reward, done, terminated, next_obs_true):
+  done          the episode ended (game over or time limit): reset happened
+  terminated    the episode ended by the game rules (not by a time limit)
+  next_obs_true the observation reached by this step, before any reset
+                (only differs from obs when done; needed to bootstrap
+                through a time-limit truncation)
 """
 from typing import Any
 
@@ -25,6 +32,15 @@ class StickyState:
     prev_action: jnp.ndarray
 
 
+def _split_done(out):
+    """Normalise gymnax step outputs across versions -> (obs, state, reward, done, terminated)."""
+    if len(out) == 6:  # newer gymnax: (obs, state, reward, terminated, truncated, info)
+        obs, state, reward, terminated, truncated, _ = out
+        return obs, state, reward, jnp.logical_or(terminated, truncated), terminated
+    obs, state, reward, done, _ = out  # older gymnax: (obs, state, reward, done, info)
+    return obs, state, reward, done, done
+
+
 class MinAtarEnv:
     def __init__(self, game: str, sticky_prob: float):
         self.env, params = gymnax.make(GAMES[game])
@@ -42,15 +58,15 @@ class MinAtarEnv:
         return obs, StickyState(state, jnp.int32(0))
 
     def step(self, key, state, action):
-        """Returns (obs, state, reward, done). Auto-resets when done."""
-        k_sticky, k_env = jax.random.split(key)
+        """One step with auto-reset; see the module docstring for the outputs."""
+        k_sticky, k_env, k_reset = jax.random.split(key, 3)
         repeat = jax.random.uniform(k_sticky) < self.sticky_prob
         action = jnp.where(repeat, state.prev_action, action).astype(jnp.int32)
-        out = self.env.step(k_env, state.env_state, action, self.params)
-        if len(out) == 6:  # newer gymnax: (obs, state, reward, terminated, truncated, info)
-            obs, env_state, reward, terminated, truncated, _ = out
-            done = jnp.logical_or(terminated, truncated)
-        else:              # older gymnax: (obs, state, reward, done, info)
-            obs, env_state, reward, done, _ = out
+        # step without reset, so that the true next observation is available
+        obs_st, env_st, reward, done, terminated = _split_done(
+            self.env.step_env(k_env, state.env_state, action, self.params))
+        obs_re, env_re = self.env.reset_env(k_reset, self.params)
+        env_state = jax.tree_util.tree_map(lambda r, s: jnp.where(done, r, s), env_re, env_st)
+        obs = jnp.where(done, obs_re, obs_st)
         prev = jnp.where(done, 0, action).astype(jnp.int32)
-        return obs, StickyState(env_state, prev), reward, done
+        return obs, StickyState(env_state, prev), reward, done, terminated, obs_st

@@ -7,6 +7,8 @@ m2_targets.png      worked example: Two-Hot, HL-Gauss and C51 targets for y = 3.
 m3_gradients.png    gradient size vs prediction error: MSE grows, cross-entropy is bounded
 m4_sigma.png        the sigma knob: target shape and read-out bias near the support edge
 m5_start.png        a fresh softmax head predicts the middle of the support
+m6_outlier.png      one outlier in a batch of 32: how much it turns the batch gradient (shared weights)
+m7_toy_adam.png     toy run with Adam: estimating a noisy value with outliers, MSE vs HL-Gauss
 """
 import argparse
 import os
@@ -190,8 +192,8 @@ def fig_sigma(path):
 def fig_start(path):
     ranges = [(-10, 10), (-10, 30), (-10, 100), (-10, 300)]
     fig, ax = plt.subplots(figsize=(7, 2.8))
-    ax.axvspan(2, 11, color="#ffd92f", alpha=0.6, zorder=0)
-    ax.text(12, 3.45, "true Q on MinAtar (2 to 11)", fontsize=8, va="center")
+    ax.axvspan(2, 13, color="#ffd92f", alpha=0.6, zorder=0)
+    ax.text(160, 1.5, "yellow: learned Q on MinAtar\n(about 2 to 13)", fontsize=8, va="center")
     for i, (lo, hi) in enumerate(ranges):
         mid = (lo + hi) / 2
         ax.plot([lo, hi], [i, i], color="#9ecae1", lw=8, solid_capstyle="butt")
@@ -206,6 +208,105 @@ def fig_start(path):
     plt.close(fig)
 
 
+
+# --------------------------------------------------------------------------- m6
+def fig_outlier(path, seed=0):
+    """A linear model on 16 shared features, batch of 32 targets around 5, one target moved by Delta.
+    With Adam the step size is normalised, so what matters is the *direction* of the batch gradient."""
+    rng = np.random.default_rng(seed)
+    edges, centers, width = support(-10, 30, 51)
+    sig = 0.75 * width
+    d, B = 16, 32
+    X = np.c_[rng.normal(size=(B, d - 1)), np.ones(B)]
+    y = 5 + rng.normal(0, 1, B)
+    w = np.zeros(d)
+    w[-1] = 5.0                                     # regression model predicts about 5
+    W = np.zeros((51, d))
+    W[:, -1] = np.log(hl_gauss(5.0, edges, sig) + 1e-6)  # classification model: histogram at 5
+
+    def g_mse(t):
+        return (2 * (X @ w - t))[:, None] * X
+
+    def g_hl(t):
+        P = np.stack([softmax(W @ x) for x in X])
+        Q = np.stack([hl_gauss(v, edges, sig) for v in t])
+        return np.einsum("bk,bd->bkd", P - Q, X)
+
+    def cos(a, b):
+        a, b = a.ravel(), b.ravel()
+        return a @ b / np.linalg.norm(a) / np.linalg.norm(b)
+
+    deltas = np.linspace(0, 25, 51)
+    clean = np.r_[5.0, y[1:]]
+    res = {"mse": ([], []), "hl": ([], [])}
+    for D in deltas:
+        t = np.r_[5.0 + D, y[1:]]
+        for k, g in (("mse", g_mse), ("hl", g_hl)):
+            G, G0 = g(t), g(clean)
+            res[k][0].append(cos(G.sum(0), G0.sum(0)))
+            res[k][1].append(np.linalg.norm(G[0]) / np.linalg.norm(G.sum(0)))
+    fig, ax = plt.subplots(1, 2, figsize=(10, 3.3))
+    for k, c, lab in (("mse", GREY, "MSE"), ("hl", RED, "HL-Gauss")):
+        ax[0].plot(deltas, res[k][0], color=c, lw=2, label=lab)
+        ax[1].plot(deltas, res[k][1], color=c, lw=2, label=lab)
+    ax[0].set_title("Direction: cosine(batch gradient with / without the outlier)", fontsize=9)
+    ax[1].set_title("Share: |gradient of the outlier| / |batch gradient|", fontsize=9)
+    for a in ax:
+        a.set_xlabel(r"outlier distance $\Delta$ = (outlier target) $-$ 5")
+        a.grid(alpha=0.3)
+        a.legend(fontsize=8)
+    ax[0].set_ylim(-0.2, 1.05)
+    fig.tight_layout()
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
+    return {k: (res[k][0][list(deltas).index(10.0)], res[k][1][list(deltas).index(10.0)]) for k in res}
+
+
+# --------------------------------------------------------------------------- m7
+def fig_toy_adam(path, seeds=5, steps=1500, lr=0.05, p_out=0.03, out=20.0):
+    """Estimate one value from batches of 32 noisy targets N(5, 1); 3% of targets are outliers (+20).
+    One parameter (MSE) or 51 logits (HL-Gauss, support [-10, 30]); both trained with Adam."""
+    edges, centers, width = support(-10, 30, 51)
+    sig = 0.75 * width
+
+    def run(kind, seed):
+        rng = np.random.default_rng(seed)
+        th = np.zeros(1) if kind == "mse" else np.zeros(51)
+        m, v = np.zeros_like(th), np.zeros_like(th)
+        est = []
+        for t in range(1, steps + 1):
+            y = 5 + rng.normal(0, 1, 32)
+            y[rng.random(32) < p_out] += out
+            if kind == "mse":
+                g, q = np.array([np.mean(2 * (th[0] - y))]), th[0]
+            else:
+                p = softmax(th)
+                g = p - np.stack([hl_gauss(u, edges, sig) for u in y]).mean(0)
+                q = float((p * centers).sum())
+            m = 0.9 * m + 0.1 * g
+            v = 0.999 * v + 0.001 * g * g
+            th = th - lr * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+            est.append(q)
+        return np.array(est)
+
+    E = {k: np.stack([run(k, s) for s in range(seeds)]) for k in ("mse", "hl")}
+    fig, ax = plt.subplots(figsize=(7, 3.0))
+    for k, c, lab in (("mse", GREY, "MSE (one parameter)"), ("hl", RED, "HL-Gauss (51 logits)")):
+        for i, e in enumerate(E[k]):
+            ax.plot(e, color=c, lw=0.8, alpha=0.7, label=lab if i == 0 else None)
+    ax.axhline(5 + p_out * out, color="k", ls=":", lw=1, label=f"mean target ({5 + p_out * out:.1f})")
+    ax.set_xlabel("Adam step")
+    ax.set_ylabel("estimated value")
+    ax.set_ylim(0, 11)
+    ax.legend(fontsize=8)
+    ax.set_title("Toy problem with Adam: both reach the mean with similar noise", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
+    tail = {k: (E[k][:, -500:].mean(), E[k][:, -500:].std(1).mean()) for k in E}
+    return tail
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--figures", default="figures")
@@ -217,6 +318,8 @@ def main():
     fig_gradients(F("m3_gradients.png"))
     fig_sigma(F("m4_sigma.png"))
     fig_start(F("m5_start.png"))
+    print("outlier at Delta=10 (cosine, share):", fig_outlier(F("m6_outlier.png")))
+    print("toy Adam (mean, within-run std of the last 500 steps):", fig_toy_adam(F("m7_toy_adam.png")))
     np.set_printoptions(precision=3, suppress=True)
     print("two-hot  ", th, "\nhl-gauss ", hl, "\nc51      ", cd)
     print("wrote m1-m5 to", a.figures)

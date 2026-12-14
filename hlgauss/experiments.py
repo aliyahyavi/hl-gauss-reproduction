@@ -100,3 +100,84 @@ SUITES = {
     "main_v30":   dict(runs=_main_v30, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Claim 1, value range [-10, 30]"),
     "vrange":     dict(runs=_vrange, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 2"),
 }
+
+
+# ----------------------------------------------------------------------------
+# Second round, after review (session D and E)
+# ----------------------------------------------------------------------------
+def _softmax_v30():
+    # Claim 3 again, fairly: the softmax head trained with MSE on the SAME
+    # support as HL-Gauss ([-10, 30]), so both start from the same value.
+    return [("mse_softmax_v30", dict(loss="mse_softmax", **V30))]
+
+
+def _main_more2():
+    return [(l, dict(loss=l)) for l in ("mse", "hl_gauss")]
+
+
+def _sticky_v30():
+    # Claim 5 again with the better support (MSE does not use a support, so
+    # mse_sticky0 from `sticky_off` is reused).
+    return [("hl_gauss_v30_sticky0", dict(loss="hl_gauss", sticky_prob=0.0, **V30))]
+
+
+def _probe_hl():
+    # Claim 6 again with a *classification* probe: a linear HL-Gauss head.
+    runs = [(f"{l}_src", dict(loss=l, save_params=True, **V30)) for l in MAIN_LOSSES]
+    runs += [(f"probe_hl_{l}", dict(loss="hl_gauss", total_frames=1_500_000, _probe_of=f"{l}_src", **V30))
+             for l in MAIN_LOSSES]
+    return runs
+
+
+def _huber():
+    # Is a bounded gradient enough? Huber's gradient is bounded by delta = 1.
+    return [("huber", dict(loss="huber")),
+            ("huber_lr2.5e-4", dict(loss="huber", lr=2.5e-4, adam_eps=3.125e-4))]
+
+
+def _sigma_abs():
+    # Extension 3, tested directly: sigma fixed in value units for every bin count.
+    return [(f"hl_gauss_b{b}_abs{a}", dict(loss="hl_gauss", num_bins=b, sigma_abs=a, **V30))
+            for b in (21, 51, 101) for a in (0.5, 1.0, 1.5, 2.0)]
+
+
+def _trunc():
+    # Time-limit ends treated as non-terminal (bootstrap from the last state).
+    return [("mse_boot", dict(loss="mse", bootstrap_truncation=True)),
+            ("hl_gauss_v30_boot", dict(loss="hl_gauss", bootstrap_truncation=True, **V30))]
+
+
+def _noise_v30():
+    # Extension 1 again: HL-Gauss on [-10, 30] (MSE needs no support: reuse `noise`).
+    return [(f"hl_gauss_v30_noise{s}", dict(loss="hl_gauss", reward_noise=s, **V30)) for s in (0.1, 0.3, 1.0)]
+
+
+def _noise_unif():
+    # Extension 1 with the paper's noise: U(0, eta) added to every reward (Fig. 14 is offline).
+    runs = []
+    for eta in (0.1, 0.3, 1.0):
+        runs.append((f"mse_unif{eta}", dict(loss="mse", reward_noise=eta, noise_type="uniform")))
+        runs.append((f"hl_gauss_v30_unif{eta}",
+                     dict(loss="hl_gauss", reward_noise=eta, noise_type="uniform", **V30)))
+    return runs
+
+
+def _envctl():
+    # Run with an older gymnax installed (see notebooks/kaggle_E.ipynb).
+    return [(l, dict(loss=l)) for l in ("mse", "hl_gauss")]
+
+
+SUITES.update({
+    "softmax_v30":   dict(runs=_softmax_v30, games=ALL_GAMES, frames=3_000_000, seeds=list(range(10)), figure="Claim 3, same support"),
+    "control_more":  dict(runs=_control, games=ALL_GAMES, frames=3_000_000, seeds=list(range(3, 10)), figure="fairness control, seeds 3-9"),
+    "main_v30_more": dict(runs=_main_v30, games=ALL_GAMES, frames=3_000_000, seeds=list(range(3, 10)), figure="Claim 1, seeds 3-9"),
+    "main_more2":    dict(runs=_main_more2, games=ALL_GAMES, frames=3_000_000, seeds=list(range(5, 10)), figure="Claim 1, seeds 5-9"),
+    "sticky_v30":    dict(runs=_sticky_v30, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Claim 5, support [-10, 30]"),
+    "probe_hl":      dict(runs=_probe_hl, games=TWO_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Claim 6, classification probe"),
+    "huber":         dict(runs=_huber, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 4: Huber"),
+    "sigma_abs":     dict(runs=_sigma_abs, games=["space_invaders"], frames=2_000_000, seeds=[0, 1, 2], figure="Extension 3: sigma in value units"),
+    "trunc":         dict(runs=_trunc, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="time-limit bootstrapping"),
+    "noise_v30":     dict(runs=_noise_v30, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1, support [-10, 30]"),
+    "noise_unif":    dict(runs=_noise_unif, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1, paper's noise"),
+    "envctl":        dict(runs=_envctl, games=["space_invaders"], frames=3_000_000, seeds=[0, 1, 2], figure="environment-version control"),
+})

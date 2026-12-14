@@ -22,7 +22,7 @@ The paper trains value functions with a **classification** loss instead of mean-
 
 ![value histogram over training](figures/value_hist.gif)
 
-The predicted value histogram of one fixed start state of Breakout during training (support [-10, 100], 51 bins). Every classification head starts near 45, the middle of the support, while the true value is about 5, and needs 0.5–1M of the 3M frames to come down. This is Extension 2 of the report.
+The predicted value histogram of one fixed start state of Breakout during training (support [-10, 100], 51 bins). Every classification head starts near 45, the middle of the support, while the true value is about 5, and needs 0.15–0.65M of the 3M frames to come down. This is Extension 2 of the report.
 
 ## Repository layout
 
