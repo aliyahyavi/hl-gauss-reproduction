@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.19)  14 DEC 2026 11:38
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.19)  15 DEC 2026 11:44
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -454,68 +454,145 @@ LaTeX Font Info:    Trying to load font information for U+msb on input line 24.
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
-) [1
+)
+Underfull \hbox (badness 10000) in paragraph at lines 41--41
+[]\OT1/cmr/m/n/9 This re-pro-duc-tion (Mi-nAtar,
+ []
 
-{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}]
-<../figures/m6_outlier.png, id=80, 722.7pt x 238.491pt>
+
+Overfull \hbox (4.83836pt too wide) in paragraph at lines 43--44
+[][]\OT1/cmr/bx/n/9 Reproduced[]| 
+ []
+
+
+Underfull \hbox (badness 1953) in paragraph at lines 45--45
+[]\OT1/cmr/m/n/9 Larger net-works help HL-
+ []
+
+
+Underfull \hbox (badness 1102) in paragraph at lines 45--45
+\OT1/cmr/m/n/9 IQM gain over MSE with
+ []
+
+
+Overfull \hbox (4.83836pt too wide) in paragraph at lines 45--46
+[][]\OT1/cmr/bx/n/9 Reproduced[]| 
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 46--46
+[]\OT1/cmr/m/n/9 MSE im-proves even more
+ []
+
+
+Underfull \hbox (badness 3815) in paragraph at lines 47--47
+\OT1/cmr/m/n/9 entropy, not the soft-max
+ []
+
+
+Underfull \hbox (badness 1178) in paragraph at lines 47--47
+[]\OT1/cmr/m/n/9 Fig. 11: soft-max head +
+ []
+
+
+Underfull \hbox (badness 2772) in paragraph at lines 47--47
+[]\OT1/cmr/m/n/9 softmax head + MSE never
+ []
+
+
+Overfull \hbox (4.83836pt too wide) in paragraph at lines 47--48
+[][]\OT1/cmr/bx/n/9 Reproduced[]| 
+ []
+
+
+Underfull \hbox (badness 2393) in paragraph at lines 48--48
+[]\OT1/cmr/m/n/9 Many $\OML/cmm/m/it/9 ^^[=^^P$ \OT1/cmr/m/n/9 beat Two-Hot;
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 49--49
+[]\OT1/cmr/m/n/9 HL-Gauss helps un-der
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 50--50
+[]\OT1/cmr/m/n/9 Classification losses learn
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--51
+[]\OT1/cmr/m/n/9 Classification losses keep
+ []
+
+
+Overfull \hbox (10.6691pt too wide) in paragraph at lines 39--54
+ [][] 
+ []
+
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+[1
+
+{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] [2]
+<../figures/m6_outlier.png, id=101, 722.7pt x 238.491pt>
 File: ../figures/m6_outlier.png Graphic file (type png)
 <use ../figures/m6_outlier.png>
-Package pdftex.def Info: ../figures/m6_outlier.png  used on input line 84.
+Package pdftex.def Info: ../figures/m6_outlier.png  used on input line 86.
 (pdftex.def)             Requested size: 443.29234pt x 146.28716pt.
- [2]
-<../figures/m1_heads.png, id=101, 650.43pt x 303.534pt>
+<../figures/m1_heads.png, id=104, 650.43pt x 303.534pt>
 File: ../figures/m1_heads.png Graphic file (type png)
 <use ../figures/m1_heads.png>
-Package pdftex.def Info: ../figures/m1_heads.png  used on input line 96.
+Package pdftex.def Info: ../figures/m1_heads.png  used on input line 98.
 (pdftex.def)             Requested size: 443.29234pt x 206.8728pt.
- [3 <../figures/m6_outlier.png> <../figures/m1_heads.png>]
-<../figures/m2_targets.png, id=114, 794.97pt x 238.491pt>
+ [3 <../figures/m6_outlier.png>]
+<../figures/m2_targets.png, id=118, 794.97pt x 238.491pt>
 File: ../figures/m2_targets.png Graphic file (type png)
 <use ../figures/m2_targets.png>
-Package pdftex.def Info: ../figures/m2_targets.png  used on input line 120.
+Package pdftex.def Info: ../figures/m2_targets.png  used on input line 122.
 (pdftex.def)             Requested size: 466.62503pt x 139.99156pt.
- [4 <../figures/m2_targets.png>]
-<../figures/m7_toy_adam.png, id=131, 505.89pt x 216.81pt>
+ [4 <../figures/m1_heads.png>]
+<../figures/m7_toy_adam.png, id=136, 505.89pt x 216.81pt>
 File: ../figures/m7_toy_adam.png Graphic file (type png)
 <use ../figures/m7_toy_adam.png>
-Package pdftex.def Info: ../figures/m7_toy_adam.png  used on input line 130.
+Package pdftex.def Info: ../figures/m7_toy_adam.png  used on input line 132.
 (pdftex.def)             Requested size: 349.96877pt x 149.98943pt.
-<../figures/m3_gradients.png, id=132, 722.7pt x 245.718pt>
+<../figures/m3_gradients.png, id=137, 722.7pt x 245.718pt>
 File: ../figures/m3_gradients.png Graphic file (type png)
 <use ../figures/m3_gradients.png>
-Package pdftex.def Info: ../figures/m3_gradients.png  used on input line 139.
+Package pdftex.def Info: ../figures/m3_gradients.png  used on input line 141.
 (pdftex.def)             Requested size: 443.29234pt x 150.72011pt.
- [5 <../figures/m7_toy_adam.png> <../figures/m3_gradients.png>]
-<../figures/m4_sigma.png, id=147, 722.7pt x 245.718pt>
+ [5 <../figures/m2_targets.png> <../figures/m7_toy_adam.png>]
+<../figures/m4_sigma.png, id=152, 722.7pt x 245.718pt>
 File: ../figures/m4_sigma.png Graphic file (type png)
 <use ../figures/m4_sigma.png>
-Package pdftex.def Info: ../figures/m4_sigma.png  used on input line 153.
+Package pdftex.def Info: ../figures/m4_sigma.png  used on input line 155.
 (pdftex.def)             Requested size: 443.29234pt x 150.72011pt.
-<../figures/m5_start.png, id=148, 505.89pt x 202.356pt>
+<../figures/m5_start.png, id=153, 505.89pt x 202.356pt>
 File: ../figures/m5_start.png Graphic file (type png)
 <use ../figures/m5_start.png>
-Package pdftex.def Info: ../figures/m5_start.png  used on input line 157.
+Package pdftex.def Info: ../figures/m5_start.png  used on input line 159.
 (pdftex.def)             Requested size: 349.96877pt x 139.99013pt.
- [6 <../figures/m4_sigma.png> <../figures/m5_start.png>]
-Underfull \hbox (badness 2310) in paragraph at lines 168--168
+ [6 <../figures/m3_gradients.png> <../figures/m4_sigma.png>]
+Underfull \hbox (badness 2310) in paragraph at lines 170--170
 []\OT1/cmr/m/n/9 Support, HL-Gauss, Two-Hot, C51 tar-gets,
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 168--169
+Underfull \hbox (badness 10000) in paragraph at lines 170--171
 []\OT1/cmtt/m/n/9 hlgauss/losses.py \OT1/cmr/m/n/9 (\OT1/cmtt/m/n/9 hl[]gauss[]
 probs\OT1/cmr/m/n/9 , \OT1/cmtt/m/n/9 two[]hot[]probs\OT1/cmr/m/n/9 ,
  []
 
-
-Overfull \hbox (18.62228pt too wide) in paragraph at lines 188--189
+[7 <../figures/m5_start.png>]
+Overfull \hbox (18.62228pt too wide) in paragraph at lines 190--191
 \OT1/cmr/m/n/10.95 port; val-ues are read out at bin \OT1/cmr/m/it/10.95 cen-tr
 es\OT1/cmr/m/n/10.95 ; tar-gets out-side the sup-port are clipped first (\OT1/c
 mtt/m/n/10.95 hl[]gauss[]probs\OT1/cmr/m/n/10.95 ,
  []
 
-[7]
-Overfull \hbox (0.13933pt too wide) in paragraph at lines 190--191
+
+Overfull \hbox (0.13933pt too wide) in paragraph at lines 192--193
 \OT1/cmr/m/n/10.95 the same for tar-get and learner, and $\OML/cmm/m/it/10.95 ^
 ^[=^^P \OT1/cmr/m/n/10.95 = 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 75$ (\OT1/
 cmtt/m/n/10.95 ConvNet \OT1/cmr/m/n/10.95 in \OT1/cmtt/m/n/10.95 scripts/cifar[
@@ -523,7 +600,7 @@ cmtt/m/n/10.95 ConvNet \OT1/cmr/m/n/10.95 in \OT1/cmtt/m/n/10.95 scripts/cifar[
  []
 
 
-Overfull \hbox (4.45029pt too wide) in paragraph at lines 213--222
+Overfull \hbox (4.45029pt too wide) in paragraph at lines 215--224
  [][] 
  []
 
@@ -531,90 +608,123 @@ Overfull \hbox (4.45029pt too wide) in paragraph at lines 213--222
 LaTeX Warning: `h' float specifier changed to `ht'.
 
 [8]
-<../figures/fig4_v30.png, id=198, 693.792pt x 260.172pt>
+<../figures/fig4_v30.png, id=202, 693.792pt x 260.172pt>
 File: ../figures/fig4_v30.png Graphic file (type png)
 <use ../figures/fig4_v30.png>
-Package pdftex.def Info: ../figures/fig4_v30.png  used on input line 243.
-(pdftex.def)             Requested size: 396.63411pt x 148.73625pt.
-<../figures/fig5_scaling.png, id=200, 635.976pt x 462.528pt>
+Package pdftex.def Info: ../figures/fig4_v30.png  used on input line 250.
+(pdftex.def)             Requested size: 373.30144pt x 139.98659pt.
+<../figures/fig4_iqm.png, id=203, 448.074pt x 346.896pt>
+File: ../figures/fig4_iqm.png Graphic file (type png)
+<use ../figures/fig4_iqm.png>
+Package pdftex.def Info: ../figures/fig4_iqm.png  used on input line 251.
+(pdftex.def)             Requested size: 289.30524pt x 223.98174pt.
+
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+<../figures/fig5_scaling.png, id=207, 635.976pt x 462.528pt>
 File: ../figures/fig5_scaling.png Graphic file (type png)
 <use ../figures/fig5_scaling.png>
-Package pdftex.def Info: ../figures/fig5_scaling.png  used on input line 250.
+Package pdftex.def Info: ../figures/fig5_scaling.png  used on input line 258.
 (pdftex.def)             Requested size: 289.30524pt x 210.40115pt.
 
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+<../figures/fig11_softmax_v30.png, id=210, 751.608pt x 216.81pt>
+File: ../figures/fig11_softmax_v30.png Graphic file (type png)
+<use ../figures/fig11_softmax_v30.png>
+Package pdftex.def Info: ../figures/fig11_softmax_v30.png  used on input line 2
+64.
+(pdftex.def)             Requested size: 419.95967pt x 121.14148pt.
+[9]
 
 LaTeX Warning: `h' float specifier changed to `ht'.
 
-<../figures/fig11_softmax.png, id=202, 1214.136pt x 245.718pt>
-File: ../figures/fig11_softmax.png Graphic file (type png)
-<use ../figures/fig11_softmax.png>
-Package pdftex.def Info: ../figures/fig11_softmax.png  used on input line 256.
-(pdftex.def)             Requested size: 466.62503pt x 94.43486pt.
-[9 <../figures/fig4_v30.png>]
-<../figures/fig13_sigma.png, id=217, 664.884pt x 245.718pt>
+<../figures/fig13_sigma.png, id=225, 664.884pt x 245.718pt>
 File: ../figures/fig13_sigma.png Graphic file (type png)
 <use ../figures/fig13_sigma.png>
-Package pdftex.def Info: ../figures/fig13_sigma.png  used on input line 262.
+Package pdftex.def Info: ../figures/fig13_sigma.png  used on input line 270.
 (pdftex.def)             Requested size: 349.96877pt x 129.33757pt.
-
 
 LaTeX Warning: `h' float specifier changed to `ht'.
 
-<../figures/fig15_sticky.png, id=220, 607.068pt x 245.718pt>
+<../figures/fig15_sticky.png, id=228, 751.608pt x 245.718pt>
 File: ../figures/fig15_sticky.png Graphic file (type png)
 <use ../figures/fig15_sticky.png>
-Package pdftex.def Info: ../figures/fig15_sticky.png  used on input line 268.
-(pdftex.def)             Requested size: 256.64519pt x 103.87949pt.
-[10 <../figures/fig5_scaling.png> <../figures/fig11_softmax.png>]
-<../figures/fig16_probe.png, id=233, 635.976pt x 245.718pt>
+Package pdftex.def Info: ../figures/fig15_sticky.png  used on input line 276.
+(pdftex.def)             Requested size: 419.95967pt x 137.29369pt.
+[10 <../figures/fig4_v30.png> <../figures/fig4_iqm.png>]
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+<../figures/fig16_probe.png, id=241, 664.884pt x 245.718pt>
 File: ../figures/fig16_probe.png Graphic file (type png)
 <use ../figures/fig16_probe.png>
-Package pdftex.def Info: ../figures/fig16_probe.png  used on input line 274.
-(pdftex.def)             Requested size: 256.64519pt x 99.15904pt.
-<../figures/fig17_cifar.png, id=235, 505.89pt x 260.172pt>
+Package pdftex.def Info: ../figures/fig16_probe.png  used on input line 282.
+(pdftex.def)             Requested size: 373.30144pt x 137.95732pt.
+[11 <../figures/fig5_scaling.png> <../figures/fig11_softmax_v30.png>]
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+<../figures/fig17_cifar.png, id=253, 505.89pt x 281.853pt>
 File: ../figures/fig17_cifar.png Graphic file (type png)
 <use ../figures/fig17_cifar.png>
-Package pdftex.def Info: ../figures/fig17_cifar.png  used on input line 280.
-(pdftex.def)             Requested size: 373.30144pt x 191.98831pt.
- [11 <../figures/fig13_sigma.png> <../figures/fig15_sticky.png> <../figures/fig
-16_probe.png>]
-<../figures/ext1_reward_noise.png, id=247, 1214.136pt x 245.718pt>
+Package pdftex.def Info: ../figures/fig17_cifar.png  used on input line 288.
+(pdftex.def)             Requested size: 373.30144pt x 207.98735pt.
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+<../figures/ext1_reward_noise.png, id=256, 1040.688pt x 216.81pt>
 File: ../figures/ext1_reward_noise.png Graphic file (type png)
 <use ../figures/ext1_reward_noise.png>
 Package pdftex.def Info: ../figures/ext1_reward_noise.png  used on input line 2
-87.
-(pdftex.def)             Requested size: 466.62503pt x 94.43486pt.
+95.
+(pdftex.def)             Requested size: 466.62503pt x 97.21622pt.
+[12 <../figures/fig13_sigma.png> <../figures/fig15_sticky.png>]
 
 LaTeX Warning: `h' float specifier changed to `ht'.
 
-[12 <../figures/fig17_cifar.png>]
-<../figures/ext2_value_range.png, id=262, 433.62pt x 260.172pt>
+[13 <../figures/fig16_probe.png> <../figures/fig17_cifar.png>]
+<../figures/ext2_value_range.png, id=279, 433.62pt x 260.172pt>
 File: ../figures/ext2_value_range.png Graphic file (type png)
 <use ../figures/ext2_value_range.png>
-Package pdftex.def Info: ../figures/ext2_value_range.png  used on input line 29
-5.
+Package pdftex.def Info: ../figures/ext2_value_range.png  used on input line 30
+3.
 (pdftex.def)             Requested size: 279.97786pt x 167.99423pt.
-<../figures/diag_value_hist.png, id=263, 953.964pt x 245.718pt>
+<../figures/diag_value_hist.png, id=280, 953.964pt x 245.718pt>
 File: ../figures/diag_value_hist.png Graphic file (type png)
 <use ../figures/diag_value_hist.png>
-Package pdftex.def Info: ../figures/diag_value_hist.png  used on input line 296
+Package pdftex.def Info: ../figures/diag_value_hist.png  used on input line 304
 .
 (pdftex.def)             Requested size: 466.62503pt x 120.1929pt.
- [13 <../figures/ext1_reward_noise.png> <../figures/ext2_value_range.png> <../f
+<../figures/ext3_sigma_abs.png, id=282, 686.565pt x 245.718pt>
+File: ../figures/ext3_sigma_abs.png Graphic file (type png)
+<use ../figures/ext3_sigma_abs.png>
+Package pdftex.def Info: ../figures/ext3_sigma_abs.png  used on input line 309.
+
+(pdftex.def)             Requested size: 419.95967pt x 150.30019pt.
+ [14 <../figures/ext1_reward_noise.png> <../figures/ext2_value_range.png> <../f
 igures/diag_value_hist.png>]
-<../figures/diag_env_version.png, id=275, 1040.688pt x 231.264pt>
+<../figures/ext4_huber.png, id=295, 809.424pt x 216.81pt>
+File: ../figures/ext4_huber.png Graphic file (type png)
+<use ../figures/ext4_huber.png>
+Package pdftex.def Info: ../figures/ext4_huber.png  used on input line 314.
+(pdftex.def)             Requested size: 419.95967pt x 112.49042pt.
+ [15 <../figures/ext3_sigma_abs.png> <../figures/ext4_huber.png>]
+<../figures/diag_env_version.png, id=309, 1040.688pt x 231.264pt>
 File: ../figures/diag_env_version.png Graphic file (type png)
 <use ../figures/diag_env_version.png>
-Package pdftex.def Info: ../figures/diag_env_version.png  used on input line 31
-4.
+Package pdftex.def Info: ../figures/diag_env_version.png  used on input line 33
+1.
 (pdftex.def)             Requested size: 419.95967pt x 93.32616pt.
- [14 <../figures/diag_env_version.png>]
-Underfull \hbox (badness 1226) in paragraph at lines 332--333
+
+[16 <../figures/diag_env_version.png>]
+Underfull \hbox (badness 1226) in paragraph at lines 349--350
 []\OT1/cmr/m/n/10 Bradbury, J., Frostig, R., Hawkins, P., et al. (2018). \OT1/c
 mr/m/it/10 JAX: Com-pos-able trans-for-ma-tions of
  []
 
-[15] (./report.aux)
+[17] (./report.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-22>
@@ -623,38 +733,42 @@ Package rerunfilecheck Info: File `report.out' has not changed.
 (rerunfilecheck)             Checksum: E39F10571A2D13F3ACFDE5A270287B57;2360.
  ) 
 Here is how much of TeX's memory you used:
- 12580 strings out of 476106
- 197889 string characters out of 5793932
- 1942975 words of memory out of 5000000
- 34347 multiletter control sequences out of 15000+600000
- 572416 words of font info for 91 fonts, out of 8000000 for 9000
+ 12621 strings out of 476106
+ 198896 string characters out of 5793932
+ 1946975 words of memory out of 5000000
+ 34380 multiletter control sequences out of 15000+600000
+ 572724 words of font info for 92 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
- 75i,12n,79p,1262b,599s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 75i,12n,79p,1263b,603s stack positions out of 10000i,1000n,20000p,200000b,200000s
  </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/tcrm1095.600pk></u
 sr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/sha
 re/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/tex
-live/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/t
-exmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-d
-ist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fo
-nts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/typ
-e1/public/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/publ
-ic/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsf
-onts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm
-/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.p
-fb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr
-/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/t
-exlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive
-/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/share/texlive/texmf-
-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fo
-nts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/typ
-e1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/pub
-lic/amsfonts/cm/cmtt10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/am
-sfonts/cm/cmtt9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/
-symbols/msbm10.pfb>
-Output written on report.pdf (15 pages, 1721732 bytes).
+live/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx8.pfb></usr/share/texlive/te
+xmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dis
+t/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/font
+s/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type
+1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/publ
+ic/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsf
+onts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm
+/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.
+pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></u
+sr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/shar
+e/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texliv
+e/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-
+dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fon
+ts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1
+/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/publi
+c/amsfonts/cm/cmsy6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfo
+nts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/
+cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.p
+fb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></u
+sr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb></usr/sha
+re/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texl
+ive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb>
+Output written on report.pdf (17 pages, 1745909 bytes).
 PDF statistics:
- 427 PDF objects out of 1000 (max. 8388607)
- 326 compressed objects within 4 object streams
- 97 named destinations out of 1000 (max. 500000)
- 195 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 482 PDF objects out of 1000 (max. 8388607)
+ 362 compressed objects within 4 object streams
+ 104 named destinations out of 1000 (max. 500000)
+ 210 words of extra memory for PDF output out of 10000 (max. 10000000)
 

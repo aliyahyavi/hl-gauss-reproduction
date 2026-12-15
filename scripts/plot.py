@@ -526,7 +526,9 @@ def fig_noise(runs, path):
         ("HL-Gauss [-10,30]", "hl_gauss", ("main_v30", "hl_gauss_v30"), lambda n: ("noise_v30", f"hl_gauss_v30_noise{n}"), "-")]),
         ("Uniform noise U(0, η), as in the paper", "η", [
         ("MSE", "mse", ("main", "mse"), lambda n: ("noise_unif", f"mse_unif{n}"), "-"),
-        ("HL-Gauss [-10,30]", "hl_gauss", ("main_v30", "hl_gauss_v30"), lambda n: ("noise_unif", f"hl_gauss_v30_unif{n}"), "-")])]
+        ("HL-Gauss [-10,30]", "hl_gauss", ("main_v30", "hl_gauss_v30"), lambda n: ("noise_unif", f"hl_gauss_v30_unif{n}"), "-"),
+        ("HL-Gauss, support shifted by the noise mean", "hl_gauss", ("main_v30", "hl_gauss_v30"),
+         lambda n: ("noise_unif_wide", f"hl_gauss_wide_unif{n}"), ":")])]
     rowsdef = [r for r in rowsdef if any(r[2][i][3](0.3) in [(s, t) for (s, g, t) in runs] for i in range(len(r[2])))]
     fig, axes = plt.subplots(len(rowsdef), len(games), figsize=(3.6 * len(games), 3.0 * len(rowsdef)), squeeze=False)
     for row, (title, sym, lines) in enumerate(rowsdef):

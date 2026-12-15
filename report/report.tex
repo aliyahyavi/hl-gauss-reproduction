@@ -35,24 +35,26 @@ Deep RL agents usually learn their value function by \emph{regression}: the netw
 I re-implemented DQN with five value losses in JAX and tested seven of the paper's claims on MinAtar (4 games) and CIFAR-10, with 3--10 seeds per configuration: 167 training runs and 36.5 GPU-hours on free Colab and Kaggle GPUs. Two diagnoses explain most of the gap to the paper: the paper's value support is not suited to MinAtar's returns, and the version of the environment library changes some scores by up to a factor of two.
 
 \begin{table}[h]
-\centering\small
-\begin{tabular}{@{}llll@{}}
+\centering\footnotesize
+\begin{tabular}{@{}p{0.03\linewidth}p{0.25\linewidth}p{0.25\linewidth}p{0.28\linewidth}p{0.11\linewidth}@{}}
 \toprule
-\# & Claim of the paper & Paper & Verdict \\
+\# & Claim & Paper (Atari etc.) & This reproduction (MinAtar, CIFAR-10) & Verdict \\
 \midrule
-1 & HL-Gauss beats MSE regression, Two-Hot and C51 & Fig.~4 & \partly \\
-2 & Larger networks help HL-Gauss but not MSE & Fig.~5/6 & \partly \\
-3 & The gain comes from the cross-entropy loss, not the softmax head & Fig.~11 & \yes \\
-4 & Many $\sigma/\zeta$ beat Two-Hot; best $\sigma/\zeta$ independent of bin count & Fig.~13 & \partly \\
-5 & HL-Gauss helps under stochastic dynamics only & Fig.~15 & \no \\
-6 & Classification losses learn better representations & Fig.~16 & \no \\
-7 & Classification losses keep plasticity on non-stationary targets & Fig.~17 & \partly \\
+1a & HL-Gauss is the best classification loss & Fig.~4: HL-Gauss ahead of Two-Hot and C51 & best or tied best on all 4 games & \yes \\
+1b & HL-Gauss beats MSE regression & Fig.~4: clear aggregate gain over MSE & IQM $+3\%$ [$+2$, $+5$]; wins on 2 of 4 games, on 1 of 4 against MSE with the same learning rate & \partly \\
+2a & Larger networks help HL-Gauss & Fig.~5/6: HL-Gauss keeps improving with size; $\approx$30\% IQM gain over MSE with mixtures of experts & $+25\%$ (Breakout), $+10\%$ (Space Invaders) at $8\times$ width & \yes \\
+2b & \dots but not MSE & Fig.~6: MSE gets worse with size & MSE improves even more ($+58\%$, $+14\%$) & \no \\
+3 & The gain comes from cross-entropy, not the softmax head & Fig.~11: softmax head + MSE gives no gain & softmax head + MSE never beats MSE, worse on 3 of 4 games & \yes \\
+4 & Many $\sigma/\zeta$ beat Two-Hot; best $\sigma/\zeta$ independent of the bin count & Fig.~13 & first part with 51 and 101 bins; the best ratio moves with the bin count & \partly \\
+5 & HL-Gauss helps under stochastic dynamics only & Fig.~15 (text and caption disagree) & sticky actions never increase its advantage & \no \\
+6 & Classification losses learn better representations & Fig.~16: best linear probe for HL-Gauss & depends on the probe's loss: true with a classification probe, false with a regression probe & \partly \\
+7 & Classification losses keep plasticity on moving targets & Fig.~17 & L2 loses plasticity after the first switch; classification losses keep it slightly longer & \partly \\
 \bottomrule
 \end{tabular}
-\caption{Scorecard. Details and the evidence for each verdict are in Section~\ref{sec:results}.}
+\caption{Scorecard. The paper's numbers come from Atari and much larger networks, so the comparison is about the direction and rough size of effects. Details are in Section~\ref{sec:results}.}
 \end{table}
 
-\noindent\textbf{Main findings.} (i) The paper's central mechanism holds up: cross-entropy, not the softmax head, is what helps (claim 3), and with a value support matched to the task HL-Gauss is the best (on Freeway, tied-best) of the three classification losses on every game. (ii) Its advantage over a well-tuned MSE baseline is smaller and less general than in the paper: it wins on 2 of 4 games, ties on one and loses on one, and MSE also improves with network size. (iii) Several explanations the paper gives for \emph{why} it works did not survive at this scale: the gain is not larger with stochasticity; if anything it is larger without it (claim 5), and the learned features are not better for a linear probe (claim 6). (iv) Beyond the paper: the support is a hidden hyperparameter that matters a lot, because a fresh classification head starts at the middle of its support, and the best Gaussian width seems to be fixed in value units rather than in bin widths.
+\noindent\textbf{Main findings.} (i) The paper's central comparison holds in direction but is much smaller here: with a value support matched to the task, HL-Gauss is the best of the three classification losses everywhere and gains with network width, but against a well-tuned MSE baseline the aggregate gain is only about 3\%, and MSE also scales. (ii) The gain comes from the cross-entropy loss, not from the softmax head (claim 3), but a bounded gradient alone does not explain it: the Huber loss, whose gradient is also bounded, is much \emph{worse} than MSE (Section~\ref{sec:beyond}). (iii) Two explanations the paper offers did not hold: stochastic dynamics do not increase the gain (claim 5), and ``better representations'' depends on how they are probed (claim 6). (iv) Beyond the paper: the value support is a hidden hyperparameter that matters about as much as the choice of loss, because a fresh classification head starts at the middle of its support; and the best Gaussian width seems to be fixed in value units rather than in bin widths.
 
 %=====================================================================
 \section{The Method}\label{sec:method}
@@ -122,7 +124,7 @@ Adding up gives the target $q = (0.045,\,0.3675,\,0.425,\,0.1625)$ on the centre
 \end{figure}
 
 \subsection{Why this should help}
-\paragraph{1. No single sample can take over.} For softmax plus cross-entropy, the gradient with respect to the logits is simply $p-q$: predicted minus target probabilities. Its norm can never exceed $\sqrt2$, however wrong the prediction is (Figure~\ref{fig:grad}, right). So each sample's contribution to a batch gradient is capped, and a wildly wrong target can at most move some probability mass; it cannot steer the whole batch (Figure~\ref{fig:outlier}: with HL-Gauss the same outlier leaves the batch direction almost unchanged, cosine 0.97, and its share stays at about a quarter). Since Adam normalises the step size, this bounded \emph{share}, not a bounded step, is the advantage.
+\paragraph{1. No single sample can take over.} For softmax plus cross-entropy, the gradient with respect to the logits is simply $p-q$: predicted minus target probabilities. Its norm can never exceed $\sqrt2$, however wrong the prediction is (Figure~\ref{fig:grad}, right). So each sample's contribution to a batch gradient is capped, and a wildly wrong target can at most move some probability mass; it cannot steer the whole batch (Figure~\ref{fig:outlier}: with HL-Gauss the same outlier leaves the batch direction almost unchanged, cosine 0.97, and its share stays at about a quarter). Since Adam normalises the step size, it is this bounded \emph{share}, not a bounded step, that could make the difference. This is the paper's main argument; Section~\ref{sec:beyond} shows that it is not sufficient on its own: the Huber loss also caps each sample's share and does worse than MSE.
 
 \paragraph{2. Noise is averaged, not chased.} If the same $(s,a)$ receives random targets, the histogram that minimises the expected cross-entropy is the \emph{average} target histogram. Its mean equals the mean target, the same answer MSE would give, \emph{provided} the targets stay inside the support and away from its edges, where the Gaussian is cut off and the mean is biased (Figure~\ref{fig:sigma}, right). This is one reason the choice of support matters (Section~\ref{sec:beyond}). The toy problem in Figure~\ref{fig:toy} shows the averaging: one value is estimated from batches of 32 noisy targets with 3\% outliers. Both losses reach the mean of the targets, with almost the same noise (standard deviation over the last 500 steps 0.090 for MSE and 0.085 for HL-Gauss). With one parameter and Adam there is nothing to steer, so the losses behave alike; the differences appear only when many samples share weights, as in a real network. The toy run also shows the classification estimate starting at the middle of its support, 10, a point I return to below.
 
@@ -224,55 +226,61 @@ Seeds & L2: 10; Two-Hot, HL-Gauss: 5 & paper: 30 \\\bottomrule
 
 %=====================================================================
 \section{Results}\label{sec:results}
-Numbers are final returns (mean $\pm$ std over seeds). All MinAtar runs use the same library versions (gymnax 1.1.0); why that matters is shown in Section~\ref{sec:disc}. With 3--5 seeds, I do not count a difference smaller than about one standard deviation as a win; I call it a tie.
+Numbers are final returns: the mean over seeds $\pm$ the half-width of a 95\% $t$-interval. All MinAtar runs use the same pinned library versions (gymnax 1.1.0); why that matters is shown in Section~\ref{sec:disc}. \textbf{Rule for verdicts:} I call a difference a win only if the two 95\% intervals do not overlap, and a tie otherwise. This is conservative (it misses some real differences), which is the safe side for a reproduction. The comparisons that verdicts depend on use 10 seeds; most others use 3, so for them many differences are ties.
 
-\subsection*{Claim 1: HL-Gauss beats MSE, Two-Hot and C51 \hfill \partly}
-\begin{table}[h]\centering\small
-\begin{tabular}{@{}lcccccc@{}}\toprule
- & MSE & MSE, lr $2.5\!\times\!10^{-4}$ & HL-Gauss & HL-Gauss & Two-Hot & C51 \\
-support & -- & -- & $[-10,100]$ & $[-10,30]$ & $[-10,30]$ & $[-10,30]$ \\
-seeds & 5 & 3 & 5 & 3 & 3 & 3 \\\midrule
-Breakout & $9.7\pm0.6$ & $13.6\pm0.6$ & $13.1\pm1.6$ & $\mathbf{14.4\pm1.2}$ & $13.0\pm0.3$ & $13.2\pm0.4$ \\
-Asterix & $\mathbf{22.9\pm0.6}$ & $16.2\pm0.8$ & $16.5\pm1.3$ & $17.4\pm0.3$ & $14.9\pm0.2$ & $15.3\pm0.3$ \\
-Freeway & $\mathbf{57.6\pm0.5}$ & $56.8\pm0.4$ & $54.4\pm0.5$ & $56.6\pm0.1$ & $56.4\pm0.4$ & $56.1\pm0.8$ \\
-Space Invaders & $65.1\pm2.9$ & $63.7\pm3.4$ & $67.8\pm2.3$ & $\mathbf{71.4\pm3.0}$ & $58.2\pm3.1$ & $56.4\pm4.2$ \\\bottomrule
-\end{tabular}\caption{Claim 1. Bold: best per game.}\label{tab:claim1}
+\subsection*{Claim 1: HL-Gauss beats MSE, Two-Hot and C51 \hfill 1a \yes\ \ 1b \partly}
+\begin{table}[h]\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccccc@{}}\toprule
+ & MSE & MSE, lr $2.5\!\times\!10^{-4}$ & HL-Gauss & HL-Gauss & Two-Hot & C51 & Two-Hot / C51 \\
+support & -- & -- & $[-10,100]$ & $[-10,30]$ & $[-10,30]$ & $[-10,30]$ & $[-10,100]$ \\
+seeds & 10 & 10 & 10 & 10 & 10 & 10 & 5 / 5 \\\midrule
+Breakout & $9.5\pm0.4$ & $14.0\pm0.7$ & $12.6\pm1.2$ & $\mathbf{14.6\pm0.7}$ & $12.8\pm0.5$ & $13.0\pm1.4$ & $12.3$ / $12.5$ \\
+Asterix & $\mathbf{22.9\pm0.5}$ & $16.7\pm0.6$ & $16.2\pm0.7$ & $16.9\pm0.6$ & $14.9\pm0.3$ & $15.3\pm0.4$ & $12.0$ / $14.8$ \\
+Freeway & $\mathbf{57.6\pm0.4}$ & $56.5\pm0.4$ & $54.6\pm0.4$ & $56.7\pm0.2$ & $56.1\pm0.3$ & $55.9\pm0.5$ & $48.6$ / $52.0$ \\
+Space Invaders & $66.6\pm3.1$ & $63.4\pm1.7$ & $68.6\pm2.0$ & $\mathbf{72.2\pm2.0}$ & $59.5\pm2.7$ & $55.6\pm2.8$ & $57.6$ / $51.4$ \\\bottomrule
+\end{tabular}\caption{Claim 1. Bold: best per game. Full table with all intervals: \texttt{figures/results\_table.md}.}\label{tab:claim1}
 \end{table}
-With a support matched to MinAtar, HL-Gauss is the best classification loss on three games and tied with Two-Hot on Freeway ($56.6\pm0.1$ vs $56.4\pm0.4$), as in the paper. Against MSE with the paper's settings it wins clearly on Breakout ($+48\%$) and Space Invaders ($+10\%$), is within 2\% on Freeway, and loses by 24\% on Asterix. Against the fairness control (MSE with the same learning rate) it wins on Asterix ($+7\%$) and Space Invaders ($+12\%$), and ties on Breakout ($+6\%$, within one standard deviation) and Freeway. The paper reports an aggregate gain over 60 Atari games; at MinAtar scale the gain is real but game-dependent (Figure~\ref{fig:claim1}).
 
-\begin{figure}[h]\centering\includegraphics[width=0.85\linewidth]{fig4_v30.png}
-\caption{Claim 1. Hatched: first support $[-10,100]$; solid: $[-10,30]$. Learning curves are in \texttt{figures/fig4\_curves.png}.}\label{fig:claim1}
+\emph{1a.} With the support $[-10,30]$, HL-Gauss beats Two-Hot and C51 on Asterix, Freeway and Space Invaders and ties with C51 on Breakout, so it is the best or tied best classification loss everywhere, as in the paper.
+
+\emph{1b.} Against MSE with the paper's settings, HL-Gauss wins on Breakout ($+54\%$) and Space Invaders ($+8\%$) and loses on Asterix ($-26\%$) and, narrowly, on Freeway ($-2\%$). Against MSE with the same learning rate (the fairness control) it wins only on Space Invaders ($+14\%$) and ties on the other three: most of the Breakout gain comes from the learning rate, not the loss. Aggregated in the paper's way (Figure~\ref{fig:iqm}), HL-Gauss has the highest IQM, but the gain over MSE is about 3\% (IQM 1.034, 95\% interval [1.022, 1.046]), much smaller than in the paper.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.8\linewidth]{fig4_v30.png}\\[3pt]
+\includegraphics[width=0.62\linewidth]{fig4_iqm.png}
+\caption{Claim 1. Top: per game (hatched: first support $[-10,100]$; solid: $[-10,30]$; error bars: 95\% intervals). Bottom: interquartile mean of each method's score divided by MSE's score on the same game, pooled over the 4 games and all seeds; 95\% stratified bootstrap interval, as in rliable \cite{agarwal2021}. Learning curves: \texttt{figures/fig4\_curves.png}.}\label{fig:claim1}\label{fig:iqm}
 \end{figure}
 
-\subsection*{Claim 2: larger networks help HL-Gauss but not MSE \hfill \partly}
-I widened the network 2, 4 and 8 times and deepened it to 2 and 4 hidden layers, on Breakout and Space Invaders (Figure~\ref{fig:scaling}). HL-Gauss is ahead of MSE at \emph{every} size, and both improve with width: HL-Gauss from 14.4 to 18.3 on Breakout ($+27\%$), MSE from 9.7 to 15.0 ($+55\%$). In relative terms MSE gains \emph{more} from width, because it starts lower. The paper's striking result, MSE getting \emph{worse} as the network grows, did not appear; only depth 4 hurt, and it hurt both losses on Space Invaders (MSE $65.1\to59.2$, HL-Gauss $71.4\to68.8$); on Breakout, depth 4 even helped MSE ($9.7\to14.5$). At this scale, ``scalable'' holds for HL-Gauss, but MSE is not the counter-example the paper found.
+\subsection*{Claim 2: larger networks help HL-Gauss but not MSE \hfill 2a \yes\ \ 2b \no}
+I widened the network 2, 4 and 8 times and deepened it to 2 and 4 hidden layers, on Breakout and Space Invaders (Figure~\ref{fig:scaling}). \emph{2a:} HL-Gauss improves with width, from 14.6 to 18.3 on Breakout ($+25\%$) and from 72.2 to 79.5 on Space Invaders ($+10\%$), and its point estimate is ahead of MSE at every size. \emph{2b:} the paper's striking result, MSE getting \emph{worse} as the network grows (its Figure~6), did not appear: MSE improves even more, from 9.5 to 15.0 ($+58\%$) and from 66.6 to 75.8 ($+14\%$). Depth helps neither loss much; 4 hidden layers lower both point estimates on Space Invaders ($66.6\to59.2$ and $72.2\to68.8$), within the wide 3-seed intervals. At this scale ``scalable'' holds for HL-Gauss, but MSE is not the counter-example the paper found.
 
 \begin{figure}[h]\centering\includegraphics[width=0.62\linewidth]{fig5_scaling.png}
-\caption{Claim 2. Top: width multiplier; bottom: number of hidden layers. 3 seeds per point (MSE at width 1: 5).}\label{fig:scaling}
+\caption{Claim 2. Top: width multiplier; bottom: number of hidden layers. Support $[-10,30]$ for HL-Gauss. 3 seeds per point, 10 at width 1; error bars: standard deviation.}\label{fig:scaling}
 \end{figure}
 
 \subsection*{Claim 3: the gain comes from the loss, not from the softmax head \hfill \yes}
-A softmax head trained with MSE on its mean is never better than plain MSE with the same learning rate (Breakout 13.1 vs 13.6, Asterix 10.3 vs 16.2, Freeway 51.6 vs 56.8, Space Invaders 40.1 vs 63.7), and never above HL-Gauss with the same support $[-10,100]$: tied on Breakout ($13.1$ vs $13.1$) and far below on the other three games (Figure~\ref{fig:softmax}). Note that the fair comparison is with the fairness control: compared with MSE at the paper's lower learning rate, the softmax head seems to help on Breakout, but that gain comes from the learning rate.
-\begin{figure}[h]\centering\includegraphics[width=\linewidth]{fig11_softmax.png}
-\caption{Claim 3. Purple: same softmax head as HL-Gauss, trained with MSE on its mean.}\label{fig:softmax}
+My first version of this test was biased against the softmax head: it used the support $[-10,100]$, where every classification head starts far too high (Section~\ref{sec:beyond}). I therefore re-ran it on $[-10,30]$, the support of HL-Gauss, with 10 seeds, and compare it with MSE using the same optimiser (Figure~\ref{fig:softmax}). The softmax head trained with MSE ties with plain MSE on Breakout ($14.7\pm0.4$ vs $14.0\pm0.7$) and is clearly worse on Asterix ($12.5$ vs $16.7$), Freeway ($55.4$ vs $56.5$) and Space Invaders ($50.7$ vs $63.4$). The same head trained with cross-entropy (HL-Gauss) ties on Breakout and is better on the other three games. So the softmax parameterisation alone never helps, and the loss is what matters, as the paper reports.
+\begin{figure}[h]\centering\includegraphics[width=0.9\linewidth]{fig11_softmax_v30.png}
+\caption{Claim 3. All three use Adam with lr $2.5\times10^{-4}$; the two softmax heads use the support $[-10,30]$. 10 seeds (dots); error bars: 95\% intervals. The first, biased version is \texttt{figures/fig11\_softmax.png}.}\label{fig:softmax}
 \end{figure}
 
 \subsection*{Claim 4: many $\sigma/\zeta$ beat Two-Hot; best $\sigma/\zeta$ independent of $K$ \hfill \partly}
-On Space Invaders HL-Gauss beats Two-Hot for $\sigma/\zeta$ between 0.5 and 2 with 51 bins and between 0.75 and 2 with 101 bins (at 0.5 with 101 bins it is a tie: $40.1$ vs $37.7$), by up to 65\%; and matches or beats it on Breakout, with one exception: $\sigma/\zeta=2$ with 51 bins ($10.5\pm1.3$ vs $11.7\pm0.5$; Figure~\ref{fig:sigmaexp}). Very narrow targets ($\sigma/\zeta=0.25$) are worse than Two-Hot in all 6 cases. With 21 bins the difference is small (a tie on Breakout, $+7\%$ for HL-Gauss on Space Invaders). The best ratio, however, moves with the bin count: about 0.5--0.75 with 21 bins but 1.25--2 with 51 and with 101 bins on Space Invaders. On Breakout the differences are mostly within one standard deviation, so it gives no clear answer. Section~\ref{sec:beyond} shows what stays constant instead.
+On Space Invaders HL-Gauss beats Two-Hot clearly with 101 bins for $\sigma/\zeta\ge1.25$ ($61.1$ and $62.1$ vs $37.7$, $+65\%$), and its point estimates are above Two-Hot for $\sigma/\zeta$ between 0.5 and 2 with 51 bins and between 0.75 and 2 with 101 bins (Figure~\ref{fig:sigmaexp}). With 21 bins the two are close, and on Breakout all differences are within the intervals. Very narrow targets ($\sigma/\zeta=0.25$) have the lowest point estimate in all 6 settings. The best ratio, however, moves with the bin count on Space Invaders: about 0.5--0.75 with 21 bins but 1.25--2 with 51 and 101 bins. With only 3 seeds most of these differences are within the 95\% intervals, so this claim is weakly supported either way; Extension~3 tests the second part directly.
 \begin{figure}[h]\centering\includegraphics[width=0.75\linewidth]{fig13_sigma.png}
-\caption{Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds.}\label{fig:sigmaexp}
+\caption{Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds; error bars: standard deviation.}\label{fig:sigmaexp}
 \end{figure}
 
 \subsection*{Claim 5: HL-Gauss helps under stochastic dynamics only \hfill \no}
-The paper is internally inconsistent here: its main text says that HL-Gauss beats MSE when sticky actions make Atari stochastic and that the two ``perform comparably'' on deterministic Atari, while the caption of its Figure~15 says the opposite, that HL-Gauss ``only outperforms MSE under deterministic dynamics'' \cite{farebrother2024}. I take the main text as the claim, since the caption looks like an error; but my results agree better with the caption. On MinAtar the ratio HL-Gauss / MSE is higher \emph{without} sticky actions on every game (Breakout 1.99 vs 1.35, Asterix 0.87 vs 0.72, Freeway 0.97 vs 0.95, Space Invaders 1.10 vs 1.04; Figure~\ref{fig:sticky}). The difference is large only on Breakout and Asterix, and the Breakout ratio is uncertain because deterministic MSE varies a lot between seeds ($31.5\pm14.6$). On Freeway and Space Invaders the two settings are about the same. So stochasticity does not explain the gain here, and on two games the gain goes the opposite way. One limitation: this suite was run with my first support $[-10,100]$, which Extension~2 shows is not the best one.
-\begin{figure}[h]\centering\includegraphics[width=0.55\linewidth]{fig15_sticky.png}
-\caption{Claim 5. Score of HL-Gauss relative to MSE, with and without sticky actions. Support $[-10,100]$ in both.}\label{fig:sticky}
+The paper is internally inconsistent here: its main text says that HL-Gauss beats MSE when sticky actions make Atari stochastic and that the two ``perform comparably'' on deterministic Atari, while the caption of its Figure~15 says the opposite, that HL-Gauss ``only outperforms MSE under deterministic dynamics'' \cite{farebrother2024}. I take the main text as the claim, since the caption looks like an error. I first ran this test with the support $[-10,100]$ and re-ran the HL-Gauss part with $[-10,30]$ (Figure~\ref{fig:sticky}, right). With either support, sticky actions never increase HL-Gauss's advantage over MSE: the ratio HL-Gauss / MSE is the same with and without sticky actions on Freeway ($0.99$ vs $0.98$) and Space Invaders ($1.07$ vs $1.08$), higher \emph{without} them on Asterix ($0.84\pm0.02$ vs $0.74\pm0.03$), and uncertain on Breakout ($1.73\pm1.15$ vs $1.55\pm0.09$), where deterministic MSE varies a lot between seeds. So the main-text claim does not hold here; the caption's version fits only Asterix.
+\begin{figure}[h]\centering\includegraphics[width=0.9\linewidth]{fig15_sticky.png}
+\caption{Claim 5. Score of HL-Gauss divided by the score of MSE, with and without sticky actions; left: support $[-10,100]$, right: $[-10,30]$. Error bars: 95\% interval of the ratio of the two means (delta method). 3 seeds without sticky actions, 10 with.}\label{fig:sticky}
 \end{figure}
 
-\subsection*{Claim 6: classification losses learn better representations \hfill \no}
-A linear policy learned on frozen features does best on the MSE agent's features: on Space Invaders it reaches 59.8 on MSE features but only 22.7 on HL-Gauss features (C51: 42.6, Two-Hot: 21.0; Figure~\ref{fig:probe}), although the HL-Gauss agent itself played better (71.4 vs 63.8 for the same three source seeds). Breakout shows the same order (MSE 9.3, C51 8.6, HL-Gauss 7.6, Two-Hot 5.5). The probe keeps 94--98\% of the MSE agent's score, but only 32--53\% of the HL-Gauss agent's score. One caveat: my probe is a linear \emph{regression} head, which may favour features that were trained for a regression read-out. The claim may hold for a classification probe; I did not test that.
-\begin{figure}[h]\centering\includegraphics[width=0.55\linewidth]{fig16_probe.png}
-\caption{Claim 6. Return of a linear MSE head trained for 1.5M frames on each agent's frozen torso; dots are seeds.}\label{fig:probe}
+\subsection*{Claim 6: classification losses learn better representations \hfill \partly}
+I freeze each agent's torso and train a fresh linear head on it for 1.5M frames. My first probe was a linear \emph{regression} head trained with MSE; then it favoured the MSE agent's features (Space Invaders: 59.8 on MSE features, 22.7 on HL-Gauss features). The paper does not say how its probe head is trained, so I added a linear \emph{classification} probe trained with HL-Gauss (Figure~\ref{fig:probe}). With it the order reverses: on Breakout HL-Gauss features give 14.4, against 7.3 for MSE features and 11.0 for Two-Hot and C51, and on Space Invaders HL-Gauss features give the highest point estimate (58.6, very uncertain: $\pm32.1$). Each representation is read out best by a probe trained with the loss it was trained with. With matching probes, HL-Gauss features are best on Breakout (14.4 vs 9.3) and tied on Space Invaders (58.6 vs 59.8). So ``better representations'' holds only for a classification probe, and is mostly a statement about which features match which read-out.
+\begin{figure}[h]\centering\includegraphics[width=0.8\linewidth]{fig16_probe.png}
+\caption{Claim 6. Return of a linear head trained for 1.5M frames on each agent's frozen torso. Solid: MSE probe; hatched: HL-Gauss probe (support $[-10,30]$). 3 seeds (dots); error bars: 95\% intervals.}\label{fig:probe}
 \end{figure}
 
 \subsection*{Claim 7: classification losses keep plasticity on moving targets \hfill \partly}
@@ -288,7 +296,7 @@ Following the paper's synthetic task, each CIFAR-10 image gets a target $\sin(10
 \caption{Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards.}\label{fig:noise}
 \end{figure}
 
-\paragraph{Extension 2: the value support is a hidden hyperparameter.} \emph{Expectation:} as long as the support contains all values, its size should matter little. \emph{Outcome:} it matters as much as the choice of loss. Sweeping $v_{\max}\in\{10,30,100,300\}$ (Figure~\ref{fig:vrange}): $[-10,30]$ is best on Breakout and Space Invaders and tied best on Asterix; on Freeway $[-10,10]$ is slightly better ($57.3\pm0.5$ vs $56.6\pm0.1$); $[-10,10]$ clips values on Asterix and Space Invaders (scores $-20\%$ and $-11\%$); $[-10,300]$ costs 21--24\% on Breakout, Freeway and Space Invaders. Asterix is the exception: $[-10,300]$ is as good as $[-10,30]$ there. Switching from $[-10,100]$ to $[-10,30]$ alone raised Two-Hot by 16--24\% on Freeway and Asterix and C51 by 8--10\% on Freeway and Space Invaders, more than most differences between losses.
+\paragraph{Extension 2: the value support is a hidden hyperparameter.} \emph{Expectation:} as long as the support contains all values, its size should matter little. \emph{Outcome:} it matters about as much as the choice of loss. Sweeping $v_{\max}\in\{10,30,100,300\}$ (Figure~\ref{fig:vrange}): $[-10,30]$ beats my first choice $[-10,100]$ on Breakout ($14.6$ vs $12.6$) and Freeway ($56.7$ vs $54.6$) and ties on Asterix and Space Invaders; $[-10,10]$ clips values and loses on Asterix ($13.1$ vs $16.9$) and Space Invaders ($60.1$ vs $72.2$), and ties on the other two; $[-10,300]$ loses on Freeway and Space Invaders ($-27\%$ each) and ties on the others. Switching from $[-10,100]$ to $[-10,30]$ alone raised Two-Hot by 24\% on Asterix and 15\% on Freeway, and C51 by about 8\% on Freeway and Space Invaders, more than most differences between losses.
 
 \emph{Why:} the logged values show that every classification head starts near the middle of its support (at the first log, after 50k frames, the mean predicted Q is 42--44 on Asterix, Freeway and Space Invaders, against 45 for a uniform histogram on $[-10,100]$). It needs 0.15--0.65M of the 3M frames to fall below 15 and approach the true values of 2--15 (Figure~\ref{fig:start-real}; mean predicted Q in \texttt{figures/diag\_training.png}). During that time the bootstrapped targets are optimistic, as predicted in Section~\ref{sec:method}. MSE starts at 0, which is close to the truth on MinAtar. An animation of the three histograms over training is in the README (\texttt{figures/value\_hist.gif}).
 \begin{figure}[h]\centering
@@ -297,7 +305,15 @@ Following the paper's synthetic task, each CIFAR-10 image gets a target $\sin(10
 \caption{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down.}\label{fig:vrange}\label{fig:start-real}
 \end{figure}
 
-\paragraph{Extension 3: is $\sigma$ better set in value units?} This is a re-analysis of the claim~4 runs, not a new experiment. \emph{Expectation:} if the best $\sigma/\zeta$ moves with the bin count (claim 4), perhaps the best $\sigma$ in value units does not. \emph{Outcome:} weak support. On Space Invaders the single best ratio is 0.5 with 21 bins, 2 with 51 bins and 2 with 101 bins, a factor of 4. In value units ($\zeta=1.90, 0.78, 0.40$) these are $\sigma\approx0.95$, $1.57$ and $0.79$, a factor of 2. So the spread is smaller in value units, but it does not disappear. Also, with 101 bins the best ratio lies at the edge of my grid, and on Breakout the differences are within noise. This is a hypothesis for a finer sweep, not a result.
+\paragraph{Extension 3: is $\sigma$ better set in value units?} \emph{Expectation:} claim 4 showed that the best $\sigma/\zeta$ moves with the bin count. In value units, the best widths of claim 4 lie closer together ($\sigma\approx0.95$, $1.57$ and $0.79$ for 21, 51 and 101 bins on Space Invaders, a factor of 2 instead of 4), so perhaps the right $\sigma$ is fixed in value units. \emph{Test:} I fixed $\sigma\in\{0.5,1,1.5,2\}$ in value units for 21, 51 and 101 bins (Space Invaders, 2M frames, 3 seeds). \emph{Outcome:} the best point estimate is at $\sigma=1$ for all three bin counts (69.7, 67.1 and 64.2; Figure~\ref{fig:sigmaabs}), which supports the hypothesis. But the 3-seed intervals are wide ($\pm7$ to $\pm17$), so the differences between $\sigma=1$, $1.5$ and $2$ are not significant; only $\sigma=0.5$ with 21 bins is clearly worse. This is consistent with ``choose $\sigma$ in value units, by how noisy the returns are'', but not a proof.
+\begin{figure}[h]\centering\includegraphics[width=0.9\linewidth]{ext3_sigma_abs.png}
+\caption{Extension 3 (Space Invaders). Left: claim 4's sweep, $\sigma$ as a fraction of the bin width. Right: $\sigma$ fixed in value units. Error bars: 95\% intervals, 3 seeds.}\label{fig:sigmaabs}
+\end{figure}
+
+\paragraph{Extension 4: is a bounded gradient enough? The Huber loss.} The original DQN \cite{mnih2015} did not use MSE but the Huber loss, which is quadratic for errors below 1 and linear above, so each sample's gradient is capped at 1, like a classification loss's. If bounded per-sample gradients were what makes HL-Gauss work, Huber should close most of the gap between MSE and HL-Gauss. \emph{Outcome:} it does the opposite (Figure~\ref{fig:huber}). Huber is worse than MSE on Breakout ($7.1$ vs $9.5$), Asterix ($14.7$ vs $22.9$) and Space Invaders ($39.9$ vs $66.6$), and ties on Freeway; the IQM relative to MSE is $0.70$ [0.68, 0.72] (Figure~\ref{fig:iqm}). The higher learning rate does not rescue it. So capping each sample's influence is not sufficient. What else HL-Gauss provides, a target that is smoothed over nearby values, a richer output, or better-behaved features (claim 6), I cannot separate with these runs. One plausible reason Huber fails here is scale: MinAtar errors are often larger than 1, so Huber turns most of the loss into a constant-size push that ignores how wrong a prediction is; HL-Gauss's push still grows with the error until the histograms stop overlapping (Figure~\ref{fig:grad}).
+\begin{figure}[h]\centering\includegraphics[width=0.9\linewidth]{ext4_huber.png}
+\caption{Extension 4. Huber ($\delta=1$) with the MSE learning rate and with $2.5\times10^{-4}$, against MSE and HL-Gauss. 3 seeds for Huber, 10 for the others; error bars: 95\% intervals.}\label{fig:huber}
+\end{figure}
 
 %=====================================================================
 \section{Discussion}\label{sec:disc}
@@ -306,8 +322,9 @@ Following the paper's synthetic task, each CIFAR-10 image gets a target $\sin(10
 \item \textbf{Support.} The paper's support was designed for Atari; transferred naively, it either clips or wastes resolution and starts the agent far from the truth (Extension 2). Most of my first, failed attempt at claim 1 is explained by this.
 \item \textbf{Scale.} 3M frames instead of 200M, networks with 0.1--10M parameters instead of ResNets and mixtures of experts, 4 small games instead of 60. Effects that need large networks to appear, such as MSE degrading with size, may not appear at all here.
 \item \textbf{Baselines.} The paper's lower learning rate for MSE hurts MSE on Breakout and helps it on Asterix (Table~\ref{tab:claim1}); the size of the reported gain depends on how well the baseline is tuned.
-\item \textbf{Support in the ablations.} Claim 5, claim 3 and Extension 1 were run with the support $[-10,100]$ before I found that $[-10,30]$ is better. Their comparisons are fair within each suite, but the absolute HL-Gauss scores are lower than they could be.
-\item \textbf{Mechanisms.} Stochasticity (claim 5) and representation quality (claim 6) do not explain the gains here. The one mechanism consistent with all my runs is the bounded gradient (at the end of training the MSE gradient norm was 5--26 times that of HL-Gauss, \nolinkurl{figures/diag_training.png}), but I did not isolate it causally, and the gradient norms of the two losses are on different scales.
+\item \textbf{Support in the ablations.} Claims 3 and 5 and Extension 1 were first run with the support $[-10,100]$, before I found that $[-10,30]$ is better. For claim 3 that made the comparison unfair to the softmax head, which starts too high on that support while MSE starts at 0; I therefore re-ran claims 3 and 5 and Extension 1 on $[-10,30]$, and the verdicts above use those runs.
+\item \textbf{Mechanisms.} Stochasticity (claim 5) does not explain the gains here, and ``better representations'' (claim 6) depends on the probe. The bounded per-sample gradient is necessary in the paper's argument but not sufficient: Huber also bounds it and does worse (Extension 4). At the end of training the MSE gradient norm was 5--25 times that of HL-Gauss (10 seeds, \nolinkurl{figures/diag_training.png}), but the two losses are on different scales, so this is an indication rather than a measurement.
+\item \textbf{Time limits.} Every Freeway episode and 3\% of Space Invaders episodes end at the time limit; Breakout and Asterix episodes never do. Treating these ends as terminal, as my runs do, could bias values near the limit. Re-running MSE and HL-Gauss with bootstrapping through truncations (\texttt{trunc} suite) changed no score by more than 8\%, all within the intervals (Freeway: MSE $57.6\to58.3$, HL-Gauss $56.7\to57.5$; table in \texttt{figures/results\_table.md}), so this choice does not affect the comparisons.
 \item \textbf{Environment version.} My first run of the main experiment, on Colab with an older gymnax, gave Space Invaders scores 23--32\% lower for MSE, HL-Gauss and C51, and less than half for Two-Hot, than the same experiment on Kaggle with gymnax 1.1.0 (Figure~\ref{fig:env}); the other three games changed by at most 6\%. The two runs differ in more than gymnax: Colab also had a newer JAX (0.12.1 vs 0.11.1), and the Kaggle run used a later revision of \texttt{envs.py} that reads the new \texttt{terminated}/\texttt{truncated} outputs. So I cannot say which change is responsible, only that the setup matters. All reported results therefore come from one pinned setup, and the Colab run is kept separately in the repository (\texttt{results/main\_colab}).
 \end{enumerate}
 
@@ -330,6 +347,7 @@ Following the paper's synthetic task, each CIFAR-10 image gets a target $\sin(10
 \bibitem{machado2018} Machado, M.~C., Bellemare, M.~G., Talvitie, E., Veness, J., Hausknecht, M., \& Bowling, M. (2018). Revisiting the arcade learning environment: Evaluation protocols and open problems for general agents. \emph{Journal of Artificial Intelligence Research, 61}, 523--562. \url{https://doi.org/10.1613/jair.5699}
 \bibitem{gymnax2022} Lange, R.~T. (2022). \emph{gymnax: A JAX-based reinforcement learning environment library} (Version 1.1.0) [Computer software]. \url{https://github.com/RobertTLange/gymnax}
 \bibitem{jax2018} Bradbury, J., Frostig, R., Hawkins, P., et al. (2018). \emph{JAX: Composable transformations of Python+NumPy programs} [Computer software]. \url{https://github.com/jax-ml/jax}
+\bibitem{agarwal2021} Agarwal, R., Schwarzer, M., Castro, P.~S., Courville, A.~C., \& Bellemare, M.~G. (2021). Deep reinforcement learning at the edge of the statistical precipice. In \emph{Advances in Neural Information Processing Systems} (Vol.~34, pp.~29304--29320). \url{https://arxiv.org/abs/2108.13264}
 \bibitem{claude2026} Anthropic. (2026). \emph{Claude} (Opus 5.5 version) [Large language model]. \url{https://claude.ai}
 \end{thebibliography}
 

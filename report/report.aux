@@ -3,51 +3,51 @@
 \providecommand\HyField@AuxAddToFields[1]{}
 \providecommand\HyField@AuxAddToCoFields[2]{}
 \citation{farebrother2024}
-\@writefile{toc}{\contentsline {section}{\numberline {1}Summary}{1}{section.1}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Scorecard. Details and the evidence for each verdict are in Section~\ref {sec:results}.}}{1}{table.caption.1}\protected@file@percent }
 \citation{mnih2015}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Summary}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}The Method}{1}{section.2}\protected@file@percent }
+\newlabel{sec:method}{{2}{1}{The Method}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}The problem: an agent that has to guess its own future}{1}{subsection.2.1}\protected@file@percent }
 \citation{mnih2015}
 \citation{farebrother2024}
-\@writefile{toc}{\contentsline {section}{\numberline {2}The Method}{2}{section.2}\protected@file@percent }
-\newlabel{sec:method}{{2}{2}{The Method}{section.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}The problem: an agent that has to guess its own future}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Scorecard. The paper's numbers come from Atari and much larger networks, so the comparison is about the direction and rough size of effects. Details are in Section~\ref {sec:results}.}}{2}{table.caption.1}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Why regression is fragile here}{2}{subsection.2.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Regression as classification}{2}{subsection.2.3}\protected@file@percent }
 \@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces One outlier in a batch of 32 (linear model, 16 shared features; the other 31 targets are $5\pm 1$). Left: how much the outlier turns the batch gradient. Right: the outlier's gradient relative to the whole batch gradient (it can exceed 1 because the other samples partly cancel). MSE lets one sample take over the direction; HL-Gauss caps each sample's share. The code is \texttt  {fig\_outlier} in \texttt  {scripts/method\_figures.py}.}}{3}{figure.caption.2}\protected@file@percent }
 \providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
 \newlabel{fig:outlier}{{1}{3}{One outlier in a batch of 32 (linear model, 16 shared features; the other 31 targets are $5\pm 1$). Left: how much the outlier turns the batch gradient. Right: the outlier's gradient relative to the whole batch gradient (it can exceed 1 because the other samples partly cancel). MSE lets one sample take over the direction; HL-Gauss caps each sample's share. The code is \texttt {fig\_outlier} in \texttt {scripts/method\_figures.py}}{figure.caption.2}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces The only architectural change: the last layer outputs a histogram over value bins instead of one number, and the value is the histogram's mean.}}{3}{figure.caption.3}\protected@file@percent }
-\newlabel{fig:heads}{{2}{3}{The only architectural change: the last layer outputs a histogram over value bins instead of one number, and the value is the histogram's mean}{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Regression as classification}{3}{subsection.2.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Turning a number into a histogram: a worked example}{3}{subsection.2.4}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Two-Hot.}{3}{section*.4}\protected@file@percent }
 \citation{imani2018}
 \citation{bellemare2017}
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Three target histograms with the same mean $y=3.2$. Two-Hot is the sharpest; HL-Gauss spreads the target over neighbouring bins; C51 inherits its shape from the next state's predicted histogram (dashed).}}{4}{figure.caption.7}\protected@file@percent }
-\newlabel{fig:targets}{{3}{4}{Three target histograms with the same mean $y=3.2$. Two-Hot is the sharpest; HL-Gauss spreads the target over neighbouring bins; C51 inherits its shape from the next state's predicted histogram (dashed)}{figure.caption.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces The only architectural change: the last layer outputs a histogram over value bins instead of one number, and the value is the histogram's mean.}}{4}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:heads}{{2}{4}{The only architectural change: the last layer outputs a histogram over value bins instead of one number, and the value is the histogram's mean}{figure.caption.3}{}}
 \@writefile{toc}{\contentsline {paragraph}{HL-Gauss.}{4}{section*.5}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{C51.}{4}{section*.6}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.5}Why this should help}{4}{subsection.2.5}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{1. No single sample can take over.}{4}{section*.8}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Three target histograms with the same mean $y=3.2$. Two-Hot is the sharpest; HL-Gauss spreads the target over neighbouring bins; C51 inherits its shape from the next state's predicted histogram (dashed).}}{5}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:targets}{{3}{5}{Three target histograms with the same mean $y=3.2$. Two-Hot is the sharpest; HL-Gauss spreads the target over neighbouring bins; C51 inherits its shape from the next state's predicted histogram (dashed)}{figure.caption.7}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Toy problem: estimating one value from noisy targets $N(5,1)$ with 3\% outliers at $+20$, trained with Adam (5 seeds each). Support $[-10,30]$ for HL-Gauss. Code: \texttt  {fig\_toy\_adam} in \texttt  {scripts/method\_figures.py}.}}{5}{figure.caption.10}\protected@file@percent }
 \newlabel{fig:toy}{{4}{5}{Toy problem: estimating one value from noisy targets $N(5,1)$ with 3\% outliers at $+20$, trained with Adam (5 seeds each). Support $[-10,30]$ for HL-Gauss. Code: \texttt {fig\_toy\_adam} in \texttt {scripts/method\_figures.py}}{figure.caption.10}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Size of the update as a function of how wrong the prediction is (support $[-10,30]$, 51 bins). MSE grows without limit; cross-entropy saturates.}}{5}{figure.caption.13}\protected@file@percent }
-\newlabel{fig:grad}{{5}{5}{Size of the update as a function of how wrong the prediction is (support $[-10,30]$, 51 bins). MSE grows without limit; cross-entropy saturates}{figure.caption.13}{}}
 \@writefile{toc}{\contentsline {paragraph}{2. Noise is averaged, not chased.}{5}{section*.9}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{3. Nearby values share credit.}{5}{section*.11}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{4. It is the loss, not the head.}{5}{section*.12}\protected@file@percent }
 \citation{jax2018}
 \citation{young2019}
 \citation{gymnax2022}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Size of the update as a function of how wrong the prediction is (support $[-10,30]$, 51 bins). MSE grows without limit; cross-entropy saturates.}}{6}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:grad}{{5}{6}{Size of the update as a function of how wrong the prediction is (support $[-10,30]$, 51 bins). MSE grows without limit; cross-entropy saturates}{figure.caption.13}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Left: HL-Gauss targets for $y=5$ with three widths. Right: how far the target's own mean is from $y$: a narrow Gaussian ripples inside each bin, a wide one is biased near the support's edges.}}{6}{figure.caption.17}\protected@file@percent }
 \newlabel{fig:sigma}{{6}{6}{Left: HL-Gauss targets for $y=5$ with three widths. Right: how far the target's own mean is from $y$: a narrow Gaussian ripples inside each bin, a wide one is biased near the support's edges}{figure.caption.17}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Where a freshly initialised classification head starts, for four supports. The true values on MinAtar lie in the yellow band.}}{6}{figure.caption.18}\protected@file@percent }
-\newlabel{fig:start}{{7}{6}{Where a freshly initialised classification head starts, for four supports. The true values on MinAtar lie in the yellow band}{figure.caption.18}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.6}The three knobs, and how they can hurt}{6}{subsection.2.6}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{The width $\sigma $.}{6}{section*.14}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{The support.}{6}{section*.15}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{The number of bins $K$.}{6}{section*.16}\protected@file@percent }
 \citation{bellemare2017}
 \citation{young2019}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Where a freshly initialised classification head starts, for four supports. The true values on MinAtar lie in the yellow band.}}{7}{figure.caption.18}\protected@file@percent }
+\newlabel{fig:start}{{7}{7}{Where a freshly initialised classification head starts, for four supports. The true values on MinAtar lie in the yellow band}{figure.caption.18}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {3}Implementation}{7}{section.3}\protected@file@percent }
 \newlabel{sec:impl}{{3}{7}{Implementation}{section.3}{}}
 \@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Where each part of the method lives.}}{7}{table.caption.19}\protected@file@percent }
@@ -58,46 +58,55 @@
 \citation{farebrother2024}
 \citation{machado2018}
 \@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Hyperparameters of the MinAtar experiments. The full list is in \texttt  {hlgauss/dqn.py} (\texttt  {Config}) and the README.}}{8}{table.caption.23}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Settings of the CIFAR-10 experiment (claim 7), \texttt  {scripts/cifar\_nonstationary.py}.}}{8}{table.caption.24}\protected@file@percent }
-\newlabel{tab:cifar}{{4}{8}{Settings of the CIFAR-10 experiment (claim 7), \texttt {scripts/cifar\_nonstationary.py}}{table.caption.24}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {4}Results}{8}{section.4}\protected@file@percent }
 \newlabel{sec:results}{{4}{8}{Results}{section.4}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Claim 1. Bold: best per game.}}{9}{table.caption.26}\protected@file@percent }
-\newlabel{tab:claim1}{{5}{9}{Claim 1. Bold: best per game}{table.caption.26}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Claim 1. Hatched: first support $[-10,100]$; solid: $[-10,30]$. Learning curves are in \texttt  {figures/fig4\_curves.png}.}}{9}{figure.caption.27}\protected@file@percent }
-\newlabel{fig:claim1}{{8}{9}{Claim 1. Hatched: first support $[-10,100]$; solid: $[-10,30]$. Learning curves are in \texttt {figures/fig4\_curves.png}}{figure.caption.27}{}}
+\citation{agarwal2021}
+\citation{agarwal2021}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Settings of the CIFAR-10 experiment (claim 7), \texttt  {scripts/cifar\_nonstationary.py}.}}{9}{table.caption.24}\protected@file@percent }
+\newlabel{tab:cifar}{{4}{9}{Settings of the CIFAR-10 experiment (claim 7), \texttt {scripts/cifar\_nonstationary.py}}{table.caption.24}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Claim 1. Bold: best per game. Full table with all intervals: \texttt  {figures/results\_table.md}.}}{9}{table.caption.26}\protected@file@percent }
+\newlabel{tab:claim1}{{5}{9}{Claim 1. Bold: best per game. Full table with all intervals: \texttt {figures/results\_table.md}}{table.caption.26}{}}
 \citation{farebrother2024}
-\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Claim 2. Top: width multiplier; bottom: number of hidden layers. 3 seeds per point (MSE at width 1: 5).}}{10}{figure.caption.29}\protected@file@percent }
-\newlabel{fig:scaling}{{9}{10}{Claim 2. Top: width multiplier; bottom: number of hidden layers. 3 seeds per point (MSE at width 1: 5)}{figure.caption.29}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Claim 3. Purple: same softmax head as HL-Gauss, trained with MSE on its mean.}}{10}{figure.caption.31}\protected@file@percent }
-\newlabel{fig:softmax}{{10}{10}{Claim 3. Purple: same softmax head as HL-Gauss, trained with MSE on its mean}{figure.caption.31}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds.}}{11}{figure.caption.33}\protected@file@percent }
-\newlabel{fig:sigmaexp}{{11}{11}{Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds}{figure.caption.33}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Claim 5. Score of HL-Gauss relative to MSE, with and without sticky actions. Support $[-10,100]$ in both.}}{11}{figure.caption.35}\protected@file@percent }
-\newlabel{fig:sticky}{{12}{11}{Claim 5. Score of HL-Gauss relative to MSE, with and without sticky actions. Support $[-10,100]$ in both}{figure.caption.35}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Claim 6. Return of a linear MSE head trained for 1.5M frames on each agent's frozen torso; dots are seeds.}}{11}{figure.caption.37}\protected@file@percent }
-\newlabel{fig:probe}{{13}{11}{Claim 6. Return of a linear MSE head trained for 1.5M frames on each agent's frozen torso; dots are seeds}{figure.caption.37}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Claim 1. Top: per game (hatched: first support $[-10,100]$; solid: $[-10,30]$; error bars: 95\% intervals). Bottom: interquartile mean of each method's score divided by MSE's score on the same game, pooled over the 4 games and all seeds; 95\% stratified bootstrap interval, as in rliable \cite  {agarwal2021}. Learning curves: \texttt  {figures/fig4\_curves.png}.}}{10}{figure.caption.27}\protected@file@percent }
+\newlabel{fig:claim1}{{8}{10}{Claim 1. Top: per game (hatched: first support $[-10,100]$; solid: $[-10,30]$; error bars: 95\% intervals). Bottom: interquartile mean of each method's score divided by MSE's score on the same game, pooled over the 4 games and all seeds; 95\% stratified bootstrap interval, as in rliable \cite {agarwal2021}. Learning curves: \texttt {figures/fig4\_curves.png}}{figure.caption.27}{}}
+\newlabel{fig:iqm}{{8}{10}{Claim 1. Top: per game (hatched: first support $[-10,100]$; solid: $[-10,30]$; error bars: 95\% intervals). Bottom: interquartile mean of each method's score divided by MSE's score on the same game, pooled over the 4 games and all seeds; 95\% stratified bootstrap interval, as in rliable \cite {agarwal2021}. Learning curves: \texttt {figures/fig4\_curves.png}}{figure.caption.27}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Claim 2. Top: width multiplier; bottom: number of hidden layers. Support $[-10,30]$ for HL-Gauss. 3 seeds per point, 10 at width 1; error bars: standard deviation.}}{11}{figure.caption.29}\protected@file@percent }
+\newlabel{fig:scaling}{{9}{11}{Claim 2. Top: width multiplier; bottom: number of hidden layers. Support $[-10,30]$ for HL-Gauss. 3 seeds per point, 10 at width 1; error bars: standard deviation}{figure.caption.29}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Claim 3. All three use Adam with lr $2.5\times 10^{-4}$; the two softmax heads use the support $[-10,30]$. 10 seeds (dots); error bars: 95\% intervals. The first, biased version is \texttt  {figures/fig11\_softmax.png}.}}{11}{figure.caption.31}\protected@file@percent }
+\newlabel{fig:softmax}{{10}{11}{Claim 3. All three use Adam with lr $2.5\times 10^{-4}$; the two softmax heads use the support $[-10,30]$. 10 seeds (dots); error bars: 95\% intervals. The first, biased version is \texttt {figures/fig11\_softmax.png}}{figure.caption.31}{}}
 \citation{farebrother2024}
-\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Claim 7. Batch MSE during training; dotted lines: target switches. L2: 10 seeds; classification losses: 3 seeds each (Kaggle time limit).}}{12}{figure.caption.39}\protected@file@percent }
-\newlabel{fig:cifar}{{14}{12}{Claim 7. Batch MSE during training; dotted lines: target switches. L2: 10 seeds; classification losses: 3 seeds each (Kaggle time limit)}{figure.caption.39}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds; error bars: standard deviation.}}{12}{figure.caption.33}\protected@file@percent }
+\newlabel{fig:sigmaexp}{{11}{12}{Claim 4. Lines: HL-Gauss; dashed: Two-Hot with the same number of bins. Support $[-10,30]$, 2M frames, 3 seeds; error bars: standard deviation}{figure.caption.33}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Claim 5. Score of HL-Gauss divided by the score of MSE, with and without sticky actions; left: support $[-10,100]$, right: $[-10,30]$. Error bars: 95\% interval of the ratio of the two means (delta method). 3 seeds without sticky actions, 10 with.}}{12}{figure.caption.35}\protected@file@percent }
+\newlabel{fig:sticky}{{12}{12}{Claim 5. Score of HL-Gauss divided by the score of MSE, with and without sticky actions; left: support $[-10,100]$, right: $[-10,30]$. Error bars: 95\% interval of the ratio of the two means (delta method). 3 seeds without sticky actions, 10 with}{figure.caption.35}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {5}Beyond the Paper}{12}{section.5}\protected@file@percent }
 \newlabel{sec:beyond}{{5}{12}{Beyond the Paper}{section.5}{}}
 \@writefile{toc}{\contentsline {paragraph}{Extension 1: noisy rewards, online.}{12}{section*.40}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Extension 2: the value support is a hidden hyperparameter.}{12}{section*.42}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards.}}{13}{figure.caption.41}\protected@file@percent }
-\newlabel{fig:noise}{{15}{13}{Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards}{figure.caption.41}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down.}}{13}{figure.caption.43}\protected@file@percent }
-\newlabel{fig:vrange}{{16}{13}{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down}{figure.caption.43}{}}
-\newlabel{fig:start-real}{{16}{13}{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down}{figure.caption.43}{}}
-\@writefile{toc}{\contentsline {paragraph}{Extension 3: is $\sigma $ better set in value units?}{13}{section*.44}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion}{14}{section.6}\protected@file@percent }
-\newlabel{sec:disc}{{6}{14}{Discussion}{section.6}{}}
-\@writefile{toc}{\contentsline {paragraph}{Why my results differ from the paper's.}{14}{section*.45}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces The same code and protocol with two gymnax versions. Light: Colab (older), dark: Kaggle (1.1.0).}}{14}{figure.caption.46}\protected@file@percent }
-\newlabel{fig:env}{{17}{14}{The same code and protocol with two gymnax versions. Light: Colab (older), dark: Kaggle (1.1.0)}{figure.caption.46}{}}
-\@writefile{toc}{\contentsline {paragraph}{What was hard.}{14}{section*.47}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Compute.}{14}{section*.48}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Claim 6. Return of a linear head trained for 1.5M frames on each agent's frozen torso. Solid: MSE probe; hatched: HL-Gauss probe (support $[-10,30]$). 3 seeds (dots); error bars: 95\% intervals.}}{13}{figure.caption.37}\protected@file@percent }
+\newlabel{fig:probe}{{13}{13}{Claim 6. Return of a linear head trained for 1.5M frames on each agent's frozen torso. Solid: MSE probe; hatched: HL-Gauss probe (support $[-10,30]$). 3 seeds (dots); error bars: 95\% intervals}{figure.caption.37}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Claim 7. Batch MSE during training; dotted lines: target switches. L2: 10 seeds; classification losses: 3 seeds each (Kaggle time limit).}}{13}{figure.caption.39}\protected@file@percent }
+\newlabel{fig:cifar}{{14}{13}{Claim 7. Batch MSE during training; dotted lines: target switches. L2: 10 seeds; classification losses: 3 seeds each (Kaggle time limit)}{figure.caption.39}{}}
+\@writefile{toc}{\contentsline {paragraph}{Extension 2: the value support is a hidden hyperparameter.}{13}{section*.42}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards.}}{14}{figure.caption.41}\protected@file@percent }
+\newlabel{fig:noise}{{15}{14}{Extension 1. Gaussian noise added to every training reward; returns are measured with the true rewards}{figure.caption.41}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down.}}{14}{figure.caption.43}\protected@file@percent }
+\newlabel{fig:vrange}{{16}{14}{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down}{figure.caption.43}{}}
+\newlabel{fig:start-real}{{16}{14}{Top: Extension 2, HL-Gauss score relative to the $[-10,100]$ support (3--5 seeds). Bottom: predicted value histogram of one fixed start state over training (Breakout, support $[-10,100]$, one seed): every classification head starts at the middle of its support and slides down}{figure.caption.43}{}}
+\@writefile{toc}{\contentsline {paragraph}{Extension 3: is $\sigma $ better set in value units?}{14}{section*.44}\protected@file@percent }
+\citation{mnih2015}
+\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Extension 3 (Space Invaders). Left: claim 4's sweep, $\sigma $ as a fraction of the bin width. Right: $\sigma $ fixed in value units. Error bars: 95\% intervals, 3 seeds.}}{15}{figure.caption.45}\protected@file@percent }
+\newlabel{fig:sigmaabs}{{17}{15}{Extension 3 (Space Invaders). Left: claim 4's sweep, $\sigma $ as a fraction of the bin width. Right: $\sigma $ fixed in value units. Error bars: 95\% intervals, 3 seeds}{figure.caption.45}{}}
+\@writefile{toc}{\contentsline {paragraph}{Extension 4: is a bounded gradient enough? The Huber loss.}{15}{section*.46}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {18}{\ignorespaces Extension 4. Huber ($\delta =1$) with the MSE learning rate and with $2.5\times 10^{-4}$, against MSE and HL-Gauss. 3 seeds for Huber, 10 for the others; error bars: 95\% intervals.}}{15}{figure.caption.47}\protected@file@percent }
+\newlabel{fig:huber}{{18}{15}{Extension 4. Huber ($\delta =1$) with the MSE learning rate and with $2.5\times 10^{-4}$, against MSE and HL-Gauss. 3 seeds for Huber, 10 for the others; error bars: 95\% intervals}{figure.caption.47}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion}{15}{section.6}\protected@file@percent }
+\newlabel{sec:disc}{{6}{15}{Discussion}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{Why my results differ from the paper's.}{15}{section*.48}\protected@file@percent }
 \bibcite{farebrother2024}{1}
+\@writefile{lof}{\contentsline {figure}{\numberline {19}{\ignorespaces The same code and protocol with two gymnax versions. Light: Colab (older), dark: Kaggle (1.1.0).}}{16}{figure.caption.49}\protected@file@percent }
+\newlabel{fig:env}{{19}{16}{The same code and protocol with two gymnax versions. Light: Colab (older), dark: Kaggle (1.1.0)}{figure.caption.49}{}}
+\@writefile{toc}{\contentsline {paragraph}{What was hard.}{16}{section*.50}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Compute.}{16}{section*.51}\protected@file@percent }
 \bibcite{mnih2015}{2}
 \bibcite{bellemare2017}{3}
 \bibcite{imani2018}{4}
@@ -105,9 +114,10 @@
 \bibcite{machado2018}{6}
 \bibcite{gymnax2022}{7}
 \bibcite{jax2018}{8}
-\bibcite{claude2026}{9}
+\bibcite{agarwal2021}{9}
+\bibcite{claude2026}{10}
 \citation{claude2026}
-\@writefile{toc}{\contentsline {section}{\numberline {7}References and AI Use Declaration}{15}{section.7}\protected@file@percent }
-\newlabel{sec:ai}{{7}{15}{References and AI Use Declaration}{section.7}{}}
-\@writefile{toc}{\contentsline {paragraph}{AI Use Declaration.}{15}{section*.50}\protected@file@percent }
-\gdef \@abspage@last{15}
+\@writefile{toc}{\contentsline {section}{\numberline {7}References and AI Use Declaration}{17}{section.7}\protected@file@percent }
+\newlabel{sec:ai}{{7}{17}{References and AI Use Declaration}{section.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{AI Use Declaration.}{17}{section*.53}\protected@file@percent }
+\gdef \@abspage@last{17}

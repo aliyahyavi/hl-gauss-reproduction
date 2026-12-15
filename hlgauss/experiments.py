@@ -162,6 +162,15 @@ def _noise_unif():
     return runs
 
 
+def _noise_unif_wide():
+    # U(0, eta) noise has mean eta/2, which raises every value by eta / (2 (1 - gamma)):
+    # +5, +15, +50 for eta = 0.1, 0.3, 1.0. On [-10, 30] the larger ones are clipped, so
+    # here the support's top is moved up by that shift: noise and clipping are separated.
+    return [(f"hl_gauss_wide_unif{eta}", dict(loss="hl_gauss", reward_noise=eta, noise_type="uniform",
+                                               v_max=30.0 + eta / (2 * (1 - 0.99))))
+            for eta in (0.1, 0.3, 1.0)]
+
+
 def _envctl():
     # Run with an older gymnax installed (see notebooks/kaggle_E.ipynb).
     return [(l, dict(loss=l)) for l in ("mse", "hl_gauss")]
@@ -179,5 +188,6 @@ SUITES.update({
     "trunc":         dict(runs=_trunc, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="time-limit bootstrapping"),
     "noise_v30":     dict(runs=_noise_v30, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1, support [-10, 30]"),
     "noise_unif":    dict(runs=_noise_unif, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1, paper's noise"),
+    "noise_unif_wide": dict(runs=_noise_unif_wide, games=ALL_GAMES, frames=3_000_000, seeds=[0, 1, 2], figure="Extension 1, support shifted by the noise mean"),
     "envctl":        dict(runs=_envctl, games=["space_invaders"], frames=3_000_000, seeds=[0, 1, 2], figure="environment-version control"),
 })
