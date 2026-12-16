@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 *.params.pkl
 .ipynb_checkpoints/
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
