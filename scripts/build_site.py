@@ -8,6 +8,7 @@ no internet connection. GitHub Pages serves it from the docs/ folder.
 """
 import os
 import re
+import shutil
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,7 +48,7 @@ math{font-size:1.05em}
 """
 
 BANNER = f"""<div class="banner">This page is the web version of my report for the CMP5103 semester project.
-The submitted version is the PDF (<a href="{REPO}/blob/main/report/report.pdf">report.pdf</a>); both are
+The submitted version is the PDF (<a href="report.pdf">report.pdf</a>); both are
 built from the same source, <code>report/report.tex</code>. Code, results and instructions to reproduce
 every number: <a href="{REPO}">{REPO}</a>.</div>"""
 
@@ -115,6 +116,9 @@ def main():
         os.remove(tmp), os.remove(css)
     html = postprocess(open(OUT).read())
     open(OUT, "w").write(html)
+    pdf = os.path.join(ROOT, "report", "report.pdf")
+    if os.path.exists(pdf):  # the same PDF, served by GitHub Pages next to the page
+        shutil.copyfile(pdf, os.path.join(os.path.dirname(OUT), "report.pdf"))
     print("wrote", OUT, f"({os.path.getsize(OUT) / 1e6:.1f} MB)")
 
 
