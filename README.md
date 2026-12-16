@@ -1,6 +1,6 @@
 # Stop Regressing on MinAtar: a reproduction
 
-A scaled-down reproduction of **Farebrother et al., *Stop Regressing: Training Value Functions via Classification for Scalable Deep RL*, ICML 2024** ([arXiv:2403.03950](https://arxiv.org/abs/2403.03950)), for the CMP5103 semester project. The report is [`report/report.pdf`](report/report.pdf).
+A scaled-down reproduction of **Farebrother et al., *Stop Regressing: Training Value Functions via Classification for Scalable Deep RL*, ICML 2024** ([arXiv:2403.03950](https://arxiv.org/abs/2403.03950)), for the CMP5103 semester project. The report is [`report/report.pdf`](report/report.pdf). A web version of the same report, with the training animation, is at **https://aliyahyavi.github.io/hl-gauss-reproduction/** (`docs/index.html`, built from `report/report.tex` by `python scripts/build_site.py`; needs pandoc).
 
 The paper trains value functions with a **classification** loss instead of mean-squared-error regression: the network outputs a histogram over value bins and is trained with cross-entropy towards a Gaussian-smoothed target (**HL-Gauss**). This repository re-implements DQN with five value losses in JAX and tests seven claims of the paper on MinAtar (Breakout, Asterix, Freeway, Space Invaders) and CIFAR-10.
 
