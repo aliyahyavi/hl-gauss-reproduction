@@ -33,6 +33,11 @@ def fresh_install():
     run(f'{PY} -m pip install -q -U "jax[cuda12]" flax optax {GYMNAX}')
 
 
+# No GPU in this session at all? Then reinstalling JAX cannot help: stop with a clear message.
+if subprocess.run("nvidia-smi -L", shell=True, capture_output=True).returncode != 0:
+    sys.exit("This session has no GPU. Kaggle: Session options -> Accelerator 'GPU T4 x2', and stop any other "
+             "GPU session first (only one can run at a time). Then restart the session and run this cell again.")
+
 code, out, _ = probe("import jax, jaxlib; print(jax.__version__, jaxlib.__version__, jax.default_backend())")
 found = out.splitlines()[-1].split() if code == 0 and out else None
 print("preinstalled jax:", found)

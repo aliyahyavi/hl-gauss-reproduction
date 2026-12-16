@@ -2,21 +2,27 @@
 
 A scaled-down reproduction of **Farebrother et al., *Stop Regressing: Training Value Functions via Classification for Scalable Deep RL*, ICML 2024** ([arXiv:2403.03950](https://arxiv.org/abs/2403.03950)), for the CMP5103 semester project. The report is [`report/report.pdf`](report/report.pdf).
 
-The paper trains value functions with a **classification** loss instead of mean-squared-error regression: the network outputs a histogram over value bins and is trained with cross-entropy towards a Gaussian-smoothed target (**HL-Gauss**). This repository re-implements DQN with five value losses in JAX and tests seven claims of the paper on MinAtar (Breakout, Asterix, Freeway, Space Invaders) and CIFAR-10: 167 runs, 36.5 GPU-hours.
+The paper trains value functions with a **classification** loss instead of mean-squared-error regression: the network outputs a histogram over value bins and is trained with cross-entropy towards a Gaussian-smoothed target (**HL-Gauss**). This repository re-implements DQN with five value losses in JAX and tests seven claims of the paper on MinAtar (Breakout, Asterix, Freeway, Space Invaders) and CIFAR-10.
 
 ## Results at a glance
 
 | # | Claim | Paper | Verdict | Figure |
 |---|---|---|---|---|
-| 1 | HL-Gauss beats MSE, Two-Hot and C51 | Fig. 4 | Partly | `fig4_v30.png`, `fig4_curves.png` |
-| 2 | Larger networks help HL-Gauss but not MSE | Fig. 5/6 | Partly | `fig5_scaling.png` |
-| 3 | The gain comes from the cross-entropy loss, not the softmax head | Fig. 11 | Reproduced | `fig11_softmax.png` |
+| 1a | HL-Gauss is the best classification loss | Fig. 4 | Reproduced | `fig4_v30.png` |
+| 1b | HL-Gauss beats MSE regression | Fig. 4 | Partly (IQM +3% [+2, +5]) | `fig4_v30.png`, `fig4_iqm.png` |
+| 2a | Larger networks help HL-Gauss | Fig. 5/6 | Reproduced | `fig5_scaling.png` |
+| 2b | … but not MSE | Fig. 6 | Not reproduced | `fig5_scaling.png` |
+| 3 | The gain comes from cross-entropy, not the softmax head | Fig. 11 | Reproduced | `fig11_softmax_v30.png` |
 | 4 | Many σ/ζ beat Two-Hot; best σ/ζ independent of the bin count | Fig. 13 | Partly | `fig13_sigma.png` |
 | 5 | HL-Gauss helps under stochastic dynamics only | Fig. 15 | Not reproduced | `fig15_sticky.png` |
-| 6 | Classification losses learn better representations | Fig. 16 | Not reproduced | `fig16_probe.png` |
-| 7 | Classification losses keep plasticity on non-stationary targets | Fig. 17 | Partly | `fig17_cifar.png` |
-| E1 | Beyond the paper: reward noise in *online* RL | – | – | `ext1_reward_noise.png` |
+| 6 | Classification losses learn better representations | Fig. 16 | Partly (depends on the probe) | `fig16_probe.png` |
+| 7 | Classification losses keep plasticity on moving targets | Fig. 17 | Partly | `fig17_cifar.png` |
+| E1 | Beyond the paper: reward noise in *online* RL (paper's and Gaussian noise) | – | – | `ext1_reward_noise.png` |
 | E2 | Beyond the paper: sensitivity to the value support | – | – | `ext2_value_range.png`, `diag_value_hist.png` |
+| E3 | Beyond the paper: σ fixed in value units | – | – | `ext3_sigma_abs.png` |
+| E4 | Beyond the paper: is a bounded gradient enough? (Huber) | – | – | `ext4_huber.png` |
+
+311 configurations, 1030 training runs counting seeds, 55 GPU-hours. Verdicts use 95% t-intervals (a win only if the intervals do not overlap); the key comparisons use 10 seeds.
 
 ### Animation: a classification head starts in the middle of its support
 
@@ -42,7 +48,8 @@ scripts/
   method_figures.py         the teaching figures of Section 2 (m1–m5)
   animate.py                figures/value_hist.gif
 tests/test_losses.py        checks of the target constructions
-notebooks/                  colab_run.ipynb, kaggle_A/B/C.ipynb: the notebooks that produced the results
+tests/test_env.py           checks that the environment wrapper keeps gymnax's time limits
+notebooks/                  colab_run.ipynb, kaggle_A–E.ipynb: the notebooks that produced the results
 results/<suite>/            one .npz per game x configuration (all seeds), see below
 figures/                    every figure of the report
 report/report.tex, .pdf     the report
@@ -78,18 +85,22 @@ To re-run the experiments (GPU hours on one T4 in brackets; seeds run in paralle
 
 | Report | Command | Time |
 |---|---|---|
-| check that everything runs | `python scripts/run.py --suite all --smoke --out /tmp/smoke` | 0.5 h |
-| Claim 1 | `python scripts/run.py --suite main main_more control main_v30` | 6.4 h |
+| check that everything runs | `python scripts/run.py --suite all --smoke --out /tmp/smoke` | 1 h |
+| Claim 1 | `python scripts/run.py --suite main main_more main_more2 control control_more main_v30 main_v30_more` | 10 h |
 | Claim 2 | `python scripts/run.py --suite scaling` | 10.7 h |
-| Claim 3 | `python scripts/run.py --suite softmax control` | 1.1 h |
+| Claim 3 | `python scripts/run.py --suite softmax_v30 control control_more` (first, biased version: `softmax`) | 2.2 h |
 | Claim 4 | `python scripts/run.py --suite sigma` | 3.0 h |
-| Claim 5 | `python scripts/run.py --suite sticky_off` | 1.1 h |
-| Claim 6 | `python scripts/run.py --suite probe` | 1.3 h |
-| Claim 7 | `python scripts/cifar_nonstationary.py --seeds 10 --out results/cifar` | 4.3 h per loss |
-| Extension 1 | `python scripts/run.py --suite noise` | 3.2 h |
+| Claim 5 | `python scripts/run.py --suite sticky_off sticky_v30` | 1.7 h |
+| Claim 6 | `python scripts/run.py --suite probe probe_hl` | 2.6 h |
+| Claim 7 | `python scripts/cifar_nonstationary.py --seeds 10 --out results/cifar` (+ `--seeds 2 --seed-offset 3 --losses two_hot hl_gauss`) | 8.8 h |
+| Extension 1 | `python scripts/run.py --suite noise noise_v30 noise_unif noise_unif_wide` | 9.7 h |
 | Extension 2 | `python scripts/run.py --suite vrange` (plus `main`, `main_v30`) | 1.1 h |
+| Extension 3 | `python scripts/run.py --suite sigma_abs` | 1.0 h |
+| Extension 4 | `python scripts/run.py --suite huber` | 1.0 h |
+| time limits (Discussion) | `python scripts/run.py --suite trunc` | 1.1 h |
+| environment version (Discussion) | `PYTHONPATH=<folder with gymnax 0.0.8> python scripts/run.py --suite envctl` | 0.2 h |
 
-`main` (seeds 0–2) and `main_more` (seeds 3–4, with diagnostics) are merged into one 5-seed result by `plot.py`. `results/main_colab` is the first run of `main` with an older gymnax, kept only for the version comparison. Finished runs are skipped, so an interrupted command can be restarted. The suites and their settings are defined in `hlgauss/experiments.py`; all hyperparameters are in `Config` in `hlgauss/dqn.py`.
+Suites named `<suite>_more` or `<suite>_more2` hold extra seeds of `<suite>` and are merged into it by `plot.py` (for example `main` seeds 0–2, `main_more` 3–4 and `main_more2` 5–9). `results/main_colab` is the first run of `main` with an older gymnax, kept only for the version comparison. Finished runs are skipped, so an interrupted command can be restarted. The suites and their settings are defined in `hlgauss/experiments.py`; all hyperparameters are in `Config` in `hlgauss/dqn.py`.
 
 ## Result files
 
@@ -110,7 +121,7 @@ To re-run the experiments (GPU hours on one T4 in brackets; seeds run in paralle
 | Bins / σ/ζ | 51 / 0.75 | paper |
 | Value support | [-10, 100] (`main`), [-10, 30] (`main_v30`, `sigma`, `scaling`, `probe`) | changed; paper: [-10, 10] |
 | Sticky actions | 0.25 | paper |
-| Seeds | 5 (main), 3 (others), 3–10 (CIFAR) | paper: 5 |
+| Seeds | 10 (comparisons that verdicts depend on), 3 (others), 5–10 (CIFAR) | paper: 5 |
 
 Implementation details that the paper does not specify are listed in Section 3 of the report.
 

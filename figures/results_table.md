@@ -18,9 +18,10 @@ Time-limit ends: default (end = terminal) vs bootstrapping through truncations.
 
 | suite | configurations | training runs (x seeds) | GPU hours |
 |---|---|---|---|
-| cifar | 3 | 16 | 7.00 |
+| cifar | 5 | 20 | 8.81 |
 | control | 4 | 12 | 0.52 |
 | control_more | 4 | 28 | 0.69 |
+| envctl | 2 | 6 | 0.23 |
 | huber | 8 | 24 | 1.04 |
 | main | 16 | 48 | 2.21 |
 | main_colab | 16 | 48 | 2.20 |
@@ -29,6 +30,9 @@ Time-limit ends: default (end = terminal) vs bootstrapping through truncations.
 | main_v30 | 12 | 36 | 1.69 |
 | main_v30_more | 12 | 84 | 2.31 |
 | noise | 24 | 72 | 3.16 |
+| noise_unif | 24 | 72 | 3.20 |
+| noise_unif_wide | 12 | 36 | 1.66 |
+| noise_v30 | 12 | 36 | 1.67 |
 | probe | 16 | 48 | 1.25 |
 | probe_hl | 16 | 48 | 1.32 |
 | scaling | 20 | 60 | 10.72 |
@@ -40,4 +44,4 @@ Time-limit ends: default (end = terminal) vs bootstrapping through truncations.
 | sticky_v30 | 4 | 12 | 0.57 |
 | trunc | 8 | 24 | 1.09 |
 | vrange | 8 | 24 | 1.13 |
-| **total** | 259 | 876 | 46.79 |
+| **total** | 311 | 1030 | 55.37 |
