@@ -3,7 +3,7 @@
   python scripts/plot.py --results results --figures figures
 
 Score of a run = mean training return over the last 10% of training,
-computed per seed; we report mean +- std over seeds.
+computed per seed; error bars are 95% t-intervals of the mean over seeds.
 Runs of suite `main_more` (seeds 3-4) are merged into `main`.
 Figures whose runs are missing are skipped with a message.
 """
@@ -189,7 +189,7 @@ def fig_sigma(runs, path):
                 cfg = r["config"]
                 if s == "sigma" and gg == g and cfg["loss"] == "hl_gauss" and cfg["num_bins"] == bins:
                     sc = score(r)
-                    pts.append((cfg["sigma_ratio"], sc.mean(), sc.std()))
+                    pts.append((cfg["sigma_ratio"], sc.mean(), ci95(sc)))
             if pts:
                 pts.sort()
                 x, m, sd = map(np.array, zip(*pts))
@@ -225,7 +225,7 @@ def fig_scaling(runs, path):
                     r = runs.get(base) if v == 1 else runs.get(("scaling", g, f"{loss}_{key}{v}"))
                     if r is not None:
                         sc = score(r)
-                        xs.append(v), ms.append(sc.mean()), ss.append(sc.std())
+                        xs.append(v), ms.append(sc.mean()), ss.append(ci95(sc))
                 if xs:
                     ax.errorbar(xs, ms, yerr=ss, marker="o", capsize=3, color=COLORS[loss], label=LABELS[loss])
             ax.set_xscale("log", base=2)
@@ -255,7 +255,7 @@ def fig_vrange(runs, path):
             if r is not None:
                 sc = score(r)
                 ref = score(runs[("main", g, "hl_gauss")]).mean() if ("main", g, "hl_gauss") in runs else 1.0
-                pts.append((hi, sc.mean() / ref, sc.std() / ref))
+                pts.append((hi, sc.mean() / ref, ci95(sc) / ref))
         if pts:
             x, m, s = map(np.array, zip(*pts))
             ax.errorbar(x, m, yerr=s, marker="o", capsize=3, color=c, label=TITLES[g])
@@ -498,7 +498,8 @@ def fig_cifar(results_dir, path):
             seg = mse[:, i * k:(i + 1) * k]
             sm = np.stack([np.convolve(r, np.ones(w) / w, mode="valid") for r in seg])
             x = np.arange(sm.shape[1]) + i * k + w - 1
-            m, s = sm.mean(0), sm.std(0)
+            m = sm.mean(0)
+            s = t975(len(sm) - 1) * sm.std(0, ddof=1) / np.sqrt(len(sm))  # 95% interval of the mean
             ax.plot(x, m, color=COLORS[name], label=f"{LABELS[name]} (n={mse.shape[0]})" if i == 0 else None)
             ax.fill_between(x, np.maximum(m - s, 1e-4), m + s, color=COLORS[name], alpha=0.15)
     ax.axhline(0.5, color="k", ls="--", lw=1, label="predict the mean of each task (MSE 0.5)")
