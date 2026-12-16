@@ -270,7 +270,16 @@ turns out to be a hidden hyperparameter that matters about as much as
 the choice of loss, because a fresh classification head starts at the
 middle of its support. The best Gaussian width also seems to be fixed in
 value units rather than in bin widths (suggestive, not significant with
-3 seeds).</p>
+3 seeds). With noisy rewards online, HL-Gauss degrades more gracefully
+than MSE under the paper’s noise model
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>U</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>η</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">U(0,\eta)</annotation></semantics></math>,
+but not under zero-mean Gaussian noise, so the robustness the paper
+reports partly depends on how the noise is added. (v) Controls behind
+these verdicts: MSE with the same learning rate as the classification
+losses, re-runs of claims 3 and 5 on the better support, a second
+(classification) probe for claim 6, bootstrapping through time limits
+(no score changes by more than 8%), and a run that changes only the
+gymnax version (Section <a href="#sec:disc" data-reference-type="ref" data-reference="sec:disc">6</a>).</p>
 <h1 data-number="2" id="sec:method"><span class="header-section-number">2</span> The Method</h1>
 <h2 data-number="2.1" id="the-problem-an-agent-that-has-to-guess-its-own-future"><span class="header-section-number">2.1</span> The problem: an agent that has
 to guess its own future</h2>
@@ -1836,12 +1845,12 @@ their documentation); running every experiment on Google Colab and
 Kaggle (six sessions, 55 GPU-hours) and reporting errors and outputs
 back; deciding, together with Claude, which follow-up experiments to
 run; reading the whole report, checking its numbers against the saved
-results and correcting the ones that were wrong; having the drafts
-reviewed and deciding which of the review points to fix; and, finally,
-rewriting the whole report in my own words. After my rewrite, Claude
-checked that every number and every qualification (such as “not
-significant” or “probably”) was unchanged, and made no further changes
-to the wording. I take full responsibility for the content of this
-report and the repository.</p>
+results and correcting the ones that were wrong; reviewing the drafts
+myself, listing the problems I found and deciding which of them to fix;
+and, finally, rewriting the whole report in my own words. After my
+rewrite, Claude checked that every number and every qualification (such
+as “not significant” or “probably”) was unchanged, and made no further
+changes to the wording. I take full responsibility for the content of
+this report and the repository.</p>
 </body>
 </html>
